@@ -3,6 +3,8 @@
     "signUp": "Cadastrar-se",
     "signIn": "Entrar",
     "upgrade": "Atualizar",
+    "tryExcalidrawPlus": "Teste o Excalidraw+",
+    "plusFreeTrial": "14 dias grátis",
     "paste": "Colar",
     "pasteAsPlaintext": "Colar como texto sem formatação",
     "pasteCharts": "Colar gráficos",
@@ -118,11 +120,13 @@
     "minimap": "Minimapa",
     "zoom": "Zoom",
     "addToLibrary": "Adicionar à biblioteca",
+    "addSelectionToLibrary": "Adicionar seleção à biblioteca",
     "removeFromLibrary": "Remover da biblioteca",
     "libraryLoadingMessage": "Carregando biblioteca…",
     "libraries": "Procurar bibliotecas",
     "loadingScene": "Carregando cena…",
     "loadScene": "Carregar cenário de arquivo",
+    "arrange": "Organizar",
     "align": "Alinhamento",
     "alignTop": "Alinhar ao topo",
     "alignBottom": "Alinhar embaixo",
@@ -163,9 +167,10 @@
       "editArrow": "Editar seta"
     },
     "polygon": {
-      "breakPolygon": "Parar polígono",
+      "breakPolygon": "Abrir polígono",
       "convertToPolygon": "Converter para polígono"
     },
+    "convertToPieSlice": "Converter em fatia de pizza",
     "elementLock": {
       "lock": "Bloquear",
       "unlock": "Desbloquear",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "Zoom para caber na tela",
     "zoomToFitSelection": "Ampliar para ajustar a seleção",
     "zoomToFit": "Ampliar para encaixar todos os elementos",
+    "zoomToFitEnlarge": "Ampliar para encaixar todos os elementos (aumentar)",
     "installPWA": "Instalar excalidraw localmente (PWA)",
     "autoResize": "Habilitar redimensionamento automático de texto",
     "toggleAutoResize": "Alternar redimensionamento automático de texto",
@@ -191,9 +197,9 @@
     "unCroppedDimension": "Dimensão sem recortes",
     "copyElementLink": "Copiar link para o objeto",
     "linkToElement": "Links para o objeto",
-    "wrapSelectionInFrame": "Ajustar seleção no frame",
+    "wrapSelectionInFrame": "Colocar a seleção em um quadro",
     "removeFrame": "Remover quadro",
-    "toggleWrap": "Alternar quebra de linha",
+    "toggleWrap": "Colocar a seleção em um quadro ou removê-la dele",
     "tab": "Aba",
     "shapeSwitch": "Trocar forma",
     "preferences": "Preferências",
@@ -201,7 +207,7 @@
     "boxSelectionMode": "Selecionar por",
     "boxSelectionContain": "Conter",
     "boxSelectionOverlap": "Sobrepor",
-    "arrowBinding": "Atalho de flecha",
+    "arrowBinding": "Vinculação de setas",
     "midpointSnapping": "Encaixar em pontos intermediários",
     "showHints": "Dicas da barra de ferramentas",
     "inputDevice": "Entrada",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Não é possível exportar uma tela vazia.",
     "couldNotCopyToClipboard": "Não foi possível copiar para a área de transferência.",
     "decryptFailed": "Não foi possível descriptografar os dados.",
+    "collabNewerVersion": "Um colaborador está usando uma versão mais recente do Excalidraw. Recarregue a página para continuar colaborando.",
     "uploadedSecurly": "O upload foi protegido com criptografia de ponta a ponta, o que significa que o servidor do Excalidraw e terceiros não podem ler o conteúdo.",
     "loadSceneOverridePrompt": "Carregar um desenho externo substituirá o seu conteúdo existente. Deseja continuar?",
     "collabStopOverridePrompt": "Ao interromper a sessão, você substituirá seu desenho anterior, armazenado localmente. Você tem certeza?\n\n(Se você deseja manter seu desenho local, simplesmente feche a aba do navegador.)",
     "errorAddingToLibrary": "Não foi possível adicionar o item à biblioteca",
     "errorRemovingFromLibrary": "Não foi possível remover o item da biblioteca",
     "confirmAddLibrary": "Isso adicionará {{numShapes}} forma(s) à sua biblioteca. Tem certeza?",
-    "imageDoesNotContainScene": "Esta imagem parece não conter dados de cenas. Você ativou a incorporação da cena durante a exportação?",
+    "imageDoesNotContainScene": "Esta imagem parece não conter dados do desenho. A opção \"Incluir dados do desenho\" estava ativada quando ela foi exportada?",
     "cannotRestoreFromImage": "Não foi possível restaurar a cena deste arquivo de imagem",
     "invalidSceneUrl": "Não foi possível importar a cena da URL fornecida. Ela está incompleta ou não contém dados JSON válidos do Excalidraw.",
     "resetLibrary": "Isto limpará a sua biblioteca. Você tem certeza?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Falha ao buscar imagem.",
     "cannotResolveCollabServer": "Não foi possível conectar-se ao servidor colaborativo. Por favor, recarregue a página e tente novamente.",
     "importLibraryError": "Não foi possível carregar a biblioteca",
+    "saveFileError": "Não foi possível salvar o arquivo. Tente novamente.",
+    "exportFileChanged": "O PNG não foi exportado porque o arquivo tem alterações mais recentes.",
     "saveLibraryError": "Não foi possível salvar a biblioteca no armazenamento. Salve sua biblioteca em um arquivo localmente para garantir que você não perca as alterações.",
     "collabSaveFailed": "Não foi possível salvar no banco de dados do servidor. Se os problemas persistirem, salve o arquivo localmente para garantir que não perca o seu trabalho.",
     "collabSaveFailed_sizeExceeded": "Não foi possível salvar no banco de dados do servidor, a tela parece ser muito grande. Se os problemas persistirem, salve o arquivo localmente para garantir que não perca o seu trabalho.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Não é possível mostrar pré-visualização",
+    "pngTooLarge": "Este PNG é grande demais para ser exportado. Tente uma seleção menor, uma escala menor ou SVG.",
     "canvasTooBig": "A tela pode ser muito grande.",
     "canvasTooBigTip": "Dica: tente aproximar um pouco os elementos mais distantes."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Remover itens selecionados da biblioteca"
   },
   "imageExportDialog": {
-    "header": "Exportar imagem",
+    "pngExported": "PNG exportado",
+    "cancelPng": "Cancelar exportação do PNG",
+    "cancelPngSave": "Cancelar salvamento do PNG",
+    "finishingPng": "Finalizando exportação do PNG",
+    "backgroundExport": "Executar em segundo plano",
+    "stopPng": {
+      "title": "Interromper a exportação do PNG?",
+      "message": "O novo PNG ainda não está pronto. Se você estiver substituindo {{fileName}}, o conteúdo antigo já foi perdido.",
+      "keep": "Continuar exportando",
+      "stop": "Interromper exportação"
+    },
+    "savePng": "Salvar PNG",
+    "largeClipboard": {
+      "title": "Esta imagem é grande demais para a área de transferência",
+      "message": "Imagens grandes podem usar muita memória e falhar ao colar. O Excalidraw limita as cópias para a área de transferência a {{limit}} megapixels.",
+      "saveHint": "Copie uma imagem menor ou salve um PNG para obter a resolução máxima.",
+      "copy": "Copiar em {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Exportar um PNG muito grande?",
+      "overLimit": "Este PNG excede o limite de tamanho",
+      "message": "Exportar tantos pixels pode demorar um pouco. Alguns aplicativos podem ter dificuldade para abrir a imagem. Se o tamanho parecer inesperado, verifique se há elementos distantes.",
+      "reduce": "Em vez disso, você pode exportar este desenho em 1×. Sua escala habitual continuará a mesma.",
+      "atOne": "Exportar em 1× ({{width}} × {{height}})",
+      "proceed": "Exportar mesmo assim"
+    },
+    "header": "Exportar",
     "label": {
       "withBackground": "Fundo",
+      "scaleMatchesDisplay": "{{scale}}× corresponde a esta tela",
+      "fileType": "Tipo de arquivo",
       "onlySelected": "Somente selecionados",
       "darkMode": "Modo escuro",
-      "embedScene": "Incorporar cena",
+      "embedScene": "Incluir dados do desenho",
       "scale": "Escala",
       "padding": "Margem interna"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportar como PNG",
       "exportToSvg": "Exportar como SVG",
-      "copyPngToClipboard": "Copiar PNG para área de transferência"
+      "copyPngToClipboard": "Copiar PNG para área de transferência",
+      "copySvgToClipboard": "Copiar SVG para área de transferência"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar para a área de transferência"
+      "download": "Baixar {{type}}"
+    },
+    "hint": {
+      "embedScene": "Importe o arquivo depois para editar o desenho"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Ângulo",
+    "arcSweep": "Abertura",
+    "arcStart": "Início",
+    "arcShowInDegrees": "{{property}} (clique para ver em graus)",
+    "arcShowInPercent": "{{property}} (clique para ver em porcentagem)",
     "shapes": "Formas",
     "height": "Altura",
     "scene": "Cena",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Salvo em {filename}",
     "canvas": "tela",
     "selection": "seleção",
-    "pasteAsSingleElement": "Use {{shortcut}} para colar como um único elemento,\nou cole em um editor de texto já existente",
+    "pastedAsSingleText": "Colado como um único elemento de texto.",
+    "splitIntoTextElements": "Dividir em elementos de texto separados",
+    "pastedAsTextElements": "Colado como elementos de texto separados.",
+    "pasteAsSingleText": "Colar como um único elemento de texto",
     "unableToEmbed": "No momento não é permitido incorporar esta URL. Crie uma issue no GitHub para solicitar a lista branca da URL",
     "unrecognizedLinkFormat": "O link incorporado não corresponde ao formato esperado. Por favor, tente colar a string 'incorporada' que foi fornecida pelo site de origem",
     "elementLinkCopied": "Link copiado para a área de transferência"
@@ -620,7 +667,7 @@
     },
     "defaults": {
       "menuHint": "Exportar, preferências e mais...",
-      "center_heading": "Diagramas, Feito. Simples.",
+      "center_heading": "Diagramas. Feitos. Simples.",
       "toolbarHint": "Escolha uma ferramenta e comece a desenhar!",
       "helpHint": "Atalhos e ajuda"
     }
@@ -642,7 +689,7 @@
       "exportToImage": {
         "title": "Exportar como imagem",
         "button": "Exportar como imagem",
-        "description": "Exportar os dados da cena para um arquivo que você poderá importar mais tarde."
+        "description": "Exportar os dados da cena como uma imagem que você poderá importar mais tarde."
       },
       "saveToDisk": {
         "title": "Salvar no computador",
@@ -744,9 +791,19 @@
       "old": "antigo"
     },
     "sceneFonts": "Neste cenário",
+    "favoriteFonts": "Favoritas",
     "availableFonts": "Fontes disponíveis",
+    "loadMore": "Ver mais fontes",
+    "loadingMore": "Carregando…",
+    "searchForMore": "Use a busca para encontrar mais",
+    "addToFavorites": "Arraste para favoritar",
+    "removeFromFavorites": "Remover das favoritas",
+    "searchResults": "Resultados da busca",
+    "moreResults": "+{{count}} fontes, continue digitando para refinar",
+    "didYouMean": "Você quis dizer…",
     "empty": "Nenhuma fonte encontrada",
-    "topPicksTip": "Dica: arraste qualquer fonte para suas escolhas superiores para fixá-la",
+    "searching": "Buscando…",
+    "topPicksTip": "Arraste uma fonte para fixar",
     "resetTopPicks": "Redefinir para escolhas padrão"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Barra de espaço",
     "delete": "Delete",
     "mmb": "Roda do mouse"
-  },
-  "promoBanner": {
-    "presentations": "Apresentações",
-    "mcp": "Desenhe com IA",
-    "comments": "Comentários",
-    "teams": "Em equipe",
-    "voiceChat": "Chat de voz",
-    "withExcalidrawPlus": "com Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "para pessoas e IA"
   }
 }

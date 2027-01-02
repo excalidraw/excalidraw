@@ -3,6 +3,8 @@
     "signUp": "",
     "signIn": "",
     "upgrade": "",
+    "tryExcalidrawPlus": "",
+    "plusFreeTrial": "",
     "paste": "Pegar",
     "pasteAsPlaintext": "Pegar coma texto sen formato",
     "pasteCharts": "Pegar gráficos",
@@ -118,11 +120,13 @@
     "minimap": "",
     "zoom": "",
     "addToLibrary": "Engadir á biblioteca",
+    "addSelectionToLibrary": "",
     "removeFromLibrary": "Eliminar da biblioteca",
     "libraryLoadingMessage": "Cargando biblioteca…",
     "libraries": "Explorar bibliotecas",
     "loadingScene": "Cargando escena…",
     "loadScene": "",
+    "arrange": "",
     "align": "Aliñamento",
     "alignTop": "Aliñamento superior",
     "alignBottom": "Aliñamento inferior",
@@ -166,6 +170,7 @@
       "breakPolygon": "",
       "convertToPolygon": ""
     },
+    "convertToPieSlice": "",
     "elementLock": {
       "lock": "Bloquear",
       "unlock": "Desbloquear",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "",
     "zoomToFitSelection": "",
     "zoomToFit": "",
+    "zoomToFitEnlarge": "",
     "installPWA": "",
     "autoResize": "",
     "toggleAutoResize": "",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Non se pode exportar un lenzo baleiro.",
     "couldNotCopyToClipboard": "Non se puido copiar ao portapapeis.",
     "decryptFailed": "Non se poideron descifrar os datos.",
+    "collabNewerVersion": "",
     "uploadedSecurly": "A carga foi asegurada con cifrado de extremo a extremo, o que significa que o servidor de Excalidraw e terceiros non poden ler o contido.",
     "loadSceneOverridePrompt": "A carga dun debuxo externo substituirá o contido existente. Desexa continuar?",
     "collabStopOverridePrompt": "Deter a sesión, sobrescribirá o seu debuxo local previamente almacenado. Está seguro?\n\n(Se quere manter o seu debuxo local, simplemente peche a lapela do navegador.)",
     "errorAddingToLibrary": "Non se puido engadir o elemento á biblioteca",
     "errorRemovingFromLibrary": "Non se puido eliminar o elemento da biblioteca",
     "confirmAddLibrary": "Isto engadirá {{numShapes}} forma(s) a túa biblioteca. Estás seguro?",
-    "imageDoesNotContainScene": "Esta imaxe non parece conter ningún dato da escena. Activou a inserción de escenas durante a exportación?",
+    "imageDoesNotContainScene": "",
     "cannotRestoreFromImage": "Non se puido restaurar a escena dende este arquivo de imaxe",
     "invalidSceneUrl": "Non se puido importar a escena dende a URL proporcionada. Ou ben está malformada ou non contén un JSON con información válida para Excalidraw.",
     "resetLibrary": "Isto limpará a súa biblioteca. Está seguro?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Non se puido obter a imaxe.",
     "cannotResolveCollabServer": "Non se puido conectar ao servidor de colaboración. Por favor recargue a páxina e probe de novo.",
     "importLibraryError": "Non se puido cargar a biblioteca",
+    "saveFileError": "",
+    "exportFileChanged": "",
     "saveLibraryError": "",
     "collabSaveFailed": "Non se puido gardar na base de datos. Se o problema persiste, deberías gardar o teu arquivo de maneira local para asegurarte de non perdelo teu traballo.",
     "collabSaveFailed_sizeExceeded": "Non se puido gardar na base de datos, o lenzo semella demasiado grande. Deberías gardar o teu arquivo de maneira local para asegurarte de non perdelo teu traballo.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Non se pode mostrar a vista previa",
+    "pngTooLarge": "",
     "canvasTooBig": "Pode que o lenzo sexa demasiado grande.",
     "canvasTooBigTip": "Consello: Probe a acercar un pouco os elementos máis afastados."
   },
@@ -534,9 +544,37 @@
     "removeItemsFromLib": "Eliminar os elementos seleccionados da biblioteca"
   },
   "imageExportDialog": {
-    "header": "Exportar imaxe",
+    "pngExported": "",
+    "cancelPng": "",
+    "cancelPngSave": "",
+    "finishingPng": "",
+    "backgroundExport": "",
+    "stopPng": {
+      "title": "",
+      "message": "",
+      "keep": "",
+      "stop": ""
+    },
+    "savePng": "",
+    "largeClipboard": {
+      "title": "",
+      "message": "",
+      "saveHint": "",
+      "copy": ""
+    },
+    "largePng": {
+      "title": "",
+      "overLimit": "",
+      "message": "",
+      "reduce": "",
+      "atOne": "",
+      "proceed": ""
+    },
+    "header": "",
     "label": {
       "withBackground": "Fondo",
+      "scaleMatchesDisplay": "",
+      "fileType": "",
       "onlySelected": "Só seleccionados",
       "darkMode": "Modo escuro",
       "embedScene": "",
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportar a PNG",
       "exportToSvg": "Exportar a SVG",
-      "copyPngToClipboard": "Copiar PNG ao portapapeis"
+      "copyPngToClipboard": "Copiar PNG ao portapapeis",
+      "copySvgToClipboard": ""
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar ao portapapeis"
+      "download": ""
+    },
+    "hint": {
+      "embedScene": ""
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Ángulo",
+    "arcSweep": "",
+    "arcStart": "",
+    "arcShowInDegrees": "",
+    "arcShowInPercent": "",
     "shapes": "",
     "height": "Alto",
     "scene": "Escena",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Gardado en {filename}",
     "canvas": "lenzo",
     "selection": "selección",
-    "pasteAsSingleElement": "Usa {{shortcut}} para pegar como un único elemento\nou pega nun editor de texto existente",
+    "pastedAsSingleText": "",
+    "splitIntoTextElements": "",
+    "pastedAsTextElements": "",
+    "pasteAsSingleText": "",
     "unableToEmbed": "",
     "unrecognizedLinkFormat": "",
     "elementLinkCopied": ""
@@ -744,8 +791,18 @@
       "old": ""
     },
     "sceneFonts": "",
+    "favoriteFonts": "",
     "availableFonts": "",
+    "loadMore": "",
+    "loadingMore": "",
+    "searchForMore": "",
+    "addToFavorites": "",
+    "removeFromFavorites": "",
+    "searchResults": "",
+    "moreResults": "",
+    "didYouMean": "",
     "empty": "",
+    "searching": "",
     "topPicksTip": "",
     "resetTopPicks": ""
   },
@@ -785,16 +842,5 @@
     "spacebar": "",
     "delete": "",
     "mmb": ""
-  },
-  "promoBanner": {
-    "presentations": "Presentacións",
-    "mcp": "Debuxa con IA",
-    "comments": "Comentarios",
-    "teams": "En equipo",
-    "voiceChat": "Chat de voz",
-    "withExcalidrawPlus": "con Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "para persoas e IA"
   }
 }

@@ -3,6 +3,8 @@
     "signUp": "회원가입",
     "signIn": "로그인",
     "upgrade": "업그레이드",
+    "tryExcalidrawPlus": "Excalidraw+ 체험하기",
+    "plusFreeTrial": "14일 무료",
     "paste": "붙여 넣기",
     "pasteAsPlaintext": "일반 텍스트로 붙여 넣기",
     "pasteCharts": "차트 붙여 넣기",
@@ -18,7 +20,7 @@
     "copyAsPng": "클립보드로 PNG 이미지 복사",
     "copyAsSvg": "클립보드로 SVG 이미지 복사",
     "copyText": "클립보드로 텍스트 복사",
-    "copySource": "클립보드에 복사하기",
+    "copySource": "소스를 클립보드에 복사",
     "convertToCode": "코드로 변환하기",
     "bringForward": "앞으로 가져오기",
     "sendToBack": "맨 뒤로 보내기",
@@ -34,7 +36,7 @@
     "changeBackground": "배경색 변경",
     "fill": "채우기",
     "strokeWidth": "선 굵기",
-    "strokeStyle": "선",
+    "strokeStyle": "선 스타일",
     "strokeStyle_solid": "실선",
     "strokeStyle_dashed": "파선",
     "strokeStyle_dotted": "점선",
@@ -118,11 +120,13 @@
     "minimap": "미니맵",
     "zoom": "확대/축소",
     "addToLibrary": "라이브러리에 추가",
+    "addSelectionToLibrary": "선택 영역을 라이브러리에 추가",
     "removeFromLibrary": "라이브러리에서 제거",
     "libraryLoadingMessage": "라이브러리 불러오는 중…",
     "libraries": "라이브러리 찾기",
     "loadingScene": "화면 불러오는 중…",
     "loadScene": "파일에서 화면 불러오기",
+    "arrange": "배치",
     "align": "정렬",
     "alignTop": "상단 정렬",
     "alignBottom": "하단 정렬",
@@ -166,6 +170,7 @@
       "breakPolygon": "다각형 분리",
       "convertToPolygon": "다각형으로 변환"
     },
+    "convertToPieSlice": "부채꼴로 변환",
     "elementLock": {
       "lock": "잠금",
       "unlock": "잠금 해제",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "뷰포트에 맞게 확대/축소",
     "zoomToFitSelection": "선택 영역으로 확대/축소",
     "zoomToFit": "모든 요소가 보이도록 확대/축소",
+    "zoomToFitEnlarge": "모든 요소가 보이도록 확대/축소 (확대)",
     "installPWA": "Excalidraw 설치(PWA)",
     "autoResize": "텍스트 크기 자동 조절 켜기",
     "toggleAutoResize": "텍스트 크기 자동 조절 켜기/끄기",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "빈 캔버스를 내보낼 수 없습니다.",
     "couldNotCopyToClipboard": "클립보드로 복사하지 못했습니다.",
     "decryptFailed": "데이터를 복호화하지 못했습니다.",
+    "collabNewerVersion": "공동 작업자가 더 최신 버전의 Excalidraw를 사용하고 있습니다. 협업을 계속하려면 페이지를 새로고침하세요.",
     "uploadedSecurly": "업로드는 종단 간 암호화로 보호되므로 Excalidraw 서버 및 타사가 콘텐츠를 읽을 수 없습니다.",
     "loadSceneOverridePrompt": "외부 파일을 불러 오면 기존 콘텐츠가 대체됩니다. 계속 진행할까요?",
     "collabStopOverridePrompt": "협업 세션을 종료하면 로컬 저장소에 있는 그림이 협업 세션의 그림으로 대체됩니다. 진행하겠습니까?\n\n(로컬 저장소에 있는 그림을 유지하려면 현재 브라우저 탭을 닫아주세요.)",
     "errorAddingToLibrary": "아이템을 라이브러리에 추가 할수 없습니다",
     "errorRemovingFromLibrary": "라이브러리에서 아이템을 삭제할수 없습니다",
     "confirmAddLibrary": "{{numShapes}}개의 모양이 라이브러리에 추가됩니다. 계속하시겠어요?",
-    "imageDoesNotContainScene": "이 이미지는 화면 데이터를 포함하고 있지 않은 것 같습니다. 내보낼 때 화면을 첨부하도록 설정하셨나요?",
+    "imageDoesNotContainScene": "이 이미지는 그림 데이터를 포함하고 있지 않은 것 같습니다. 내보낼 때 \"그림 데이터 포함\"이 켜져 있었나요?",
     "cannotRestoreFromImage": "이미지 파일에서 화면을 복구할 수 없었습니다",
     "invalidSceneUrl": "제공된 URL에서 화면을 가져오는데 실패했습니다. 주소가 잘못되거나, 유효한 Excalidraw JSON 데이터를 포함하고 있지 않은 것일 수 있습니다.",
     "resetLibrary": "당신의 라이브러리를 초기화 합니다. 계속하시겠습니까?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "이미지를 가져오는데 실패했습니다.",
     "cannotResolveCollabServer": "협업 서버에 접속하는데 실패했습니다. 페이지를 새로고침하고 다시 시도해보세요.",
     "importLibraryError": "라이브러리를 불러오지 못했습니다.",
+    "saveFileError": "파일을 저장하지 못했습니다. 다시 시도해 주세요.",
+    "exportFileChanged": "파일에 더 최신 변경 사항이 있어 PNG를 내보내지 않았습니다.",
     "saveLibraryError": "라이브러리를 저장공간에 저장하지 못했습니다. 변경 사항들을 잃지 않으려면 라이브러리를 로컬 저장소에 저장하여 주세요.",
     "collabSaveFailed": "데이터베이스에 저장하지 못했습니다. 문제가 계속 된다면, 작업 내용을 잃지 않도록 로컬 저장소에 저장해 주세요.",
     "collabSaveFailed_sizeExceeded": "데이터베이스에 저장하지 못했습니다. 캔버스가 너무 큰 거 같습니다. 문제가 계속 된다면, 작업 내용을 잃지 않도록 로컬 저장소에 저장해 주세요.",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "미리보기를 볼 수 없습니다",
+    "pngTooLarge": "이 PNG는 너무 커서 내보낼 수 없습니다. 더 작은 영역을 선택하거나, 크기를 줄이거나, SVG를 사용해 보세요.",
     "canvasTooBig": "캔버스가 너무 큽니다.",
     "canvasTooBigTip": "팁: 멀리 있는 요소들을 좀 더 가까이로 붙여 보세요."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "선택한 항목을 라이브러리에서 제거"
   },
   "imageExportDialog": {
-    "header": "이미지 내보내기",
+    "pngExported": "PNG를 내보냈습니다",
+    "cancelPng": "PNG 내보내기 취소",
+    "cancelPngSave": "PNG 저장 취소",
+    "finishingPng": "PNG 내보내기 마무리 중",
+    "backgroundExport": "백그라운드에서 실행",
+    "stopPng": {
+      "title": "PNG 내보내기를 중지할까요?",
+      "message": "새 PNG가 아직 완성되지 않았습니다. {{fileName}} 파일을 교체하는 중이라면 이전 내용은 이미 사라졌습니다.",
+      "keep": "계속 내보내기",
+      "stop": "내보내기 중지"
+    },
+    "savePng": "PNG 저장",
+    "largeClipboard": {
+      "title": "이 이미지는 클립보드에 복사하기에 너무 큽니다",
+      "message": "큰 이미지는 메모리를 많이 사용하고 붙여 넣기에 실패할 수 있습니다. Excalidraw는 클립보드 복사를 {{limit}}메가픽셀로 제한합니다.",
+      "saveHint": "더 작은 이미지를 복사하거나 전체 해상도의 PNG를 저장하세요.",
+      "copy": "{{width}} × {{height}} 크기로 복사"
+    },
+    "largePng": {
+      "title": "매우 큰 PNG를 내보낼까요?",
+      "overLimit": "이 PNG는 크기 제한을 초과합니다",
+      "message": "이렇게 많은 픽셀을 내보내면 시간이 걸릴 수 있습니다. 일부 앱에서는 이미지를 여는 데 문제가 있을 수 있습니다. 크기가 예상과 다르다면 멀리 떨어진 요소가 있는지 확인하세요.",
+      "reduce": "대신 이 그림을 1×로 내보낼 수 있습니다. 평소 사용하는 크기 설정은 그대로 유지됩니다.",
+      "atOne": "1×로 내보내기 ({{width}} × {{height}})",
+      "proceed": "그래도 내보내기"
+    },
+    "header": "내보내기",
     "label": {
       "withBackground": "배경",
+      "scaleMatchesDisplay": "{{scale}}×가 이 화면과 일치합니다",
+      "fileType": "파일 형식",
       "onlySelected": "선택한 항목만",
       "darkMode": "다크 모드",
-      "embedScene": "화면을 담기",
+      "embedScene": "그림 데이터 포함",
       "scale": "크기",
       "padding": "여백"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "PNG로 내보내기",
       "exportToSvg": "SVG로 내보내기",
-      "copyPngToClipboard": "클립보드로 PNG 복사"
+      "copyPngToClipboard": "클립보드로 PNG 복사",
+      "copySvgToClipboard": "클립보드로 SVG 복사"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "클립보드로 복사"
+      "download": "{{type}} 다운로드"
+    },
+    "hint": {
+      "embedScene": "나중에 파일을 불러와 그림을 편집할 수 있습니다"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "각도",
+    "arcSweep": "호의 각도",
+    "arcStart": "시작",
+    "arcShowInDegrees": "{{property}} (클릭하여 각도로 표시)",
+    "arcShowInPercent": "{{property}} (클릭하여 퍼센트로 표시)",
     "shapes": "도형",
     "height": "높이",
     "scene": "화면",
@@ -580,15 +624,18 @@
   },
   "toast": {
     "addedToLibrary": "라이브러리에 추가되었습니다",
-    "copyStyles": "스타일 복사.",
-    "copyToClipboard": "클립보드로 복사.",
+    "copyStyles": "스타일이 복사되었습니다.",
+    "copyToClipboard": "클립보드에 복사되었습니다.",
     "copyToClipboardAsPng": "{{exportSelection}}를 클립보드에 PNG로 복사했습니다\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "{{exportSelection}}를 클립보드에 SVG로 복사했습니다\n({{exportColorScheme}})",
     "fileSaved": "파일이 저장되었습니다.",
     "fileSavedToFilename": "{filename} 로 저장되었습니다",
     "canvas": "캔버스",
     "selection": "선택한 요소",
-    "pasteAsSingleElement": "단일 요소로 붙여넣거나, 기존 텍스트 에디터에 붙여넣으려면 {{shortcut}} 을 사용하세요.",
+    "pastedAsSingleText": "하나의 텍스트 요소로 붙여 넣었습니다.",
+    "splitIntoTextElements": "개별 텍스트 요소로 나누기",
+    "pastedAsTextElements": "개별 텍스트 요소로 붙여 넣었습니다.",
+    "pasteAsSingleText": "하나의 텍스트 요소로 붙여 넣기",
     "unableToEmbed": "이 URL의 임베딩이 허용되지 않았습니다. GitHub에 이슈를 남겨서 이 URL이 화이트리스트에 등재될 수 있도록 요청하세요",
     "unrecognizedLinkFormat": "임베딩하려는 링크의 형식이 잘못된 것 같습니다. 원본 사이트에서 제공하는 \"임베딩\" 텍스트를 그대로 붙여 넣어 주세요",
     "elementLinkCopied": "링크를 클립보드에 복사했습니다"
@@ -744,9 +791,19 @@
       "old": "구버전"
     },
     "sceneFonts": "이 화면에서 사용 중",
+    "favoriteFonts": "즐겨찾기",
     "availableFonts": "사용 가능한 글꼴",
+    "loadMore": "더 많은 글꼴 찾아보기",
+    "loadingMore": "불러오는 중…",
+    "searchForMore": "검색으로 더 찾아보기",
+    "addToFavorites": "즐겨찾기로 드래그",
+    "removeFromFavorites": "즐겨찾기에서 제거",
+    "searchResults": "검색 결과",
+    "moreResults": "+{{count}}개 더 있음, 계속 입력하여 범위를 좁히세요",
+    "didYouMean": "이것을 찾으셨나요…",
     "empty": "글꼴을 찾을 수 없습니다",
-    "topPicksTip": "팁: 원하는 글꼴을 빠른 선택 목록으로 드래그하여 고정하세요",
+    "searching": "검색 중…",
+    "topPicksTip": "글꼴을 드래그하여 고정",
     "resetTopPicks": "빠른 선택 목록을 기본값으로 초기화"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Space",
     "delete": "Delete",
     "mmb": "스크롤 휠"
-  },
-  "promoBanner": {
-    "presentations": "프레젠테이션",
-    "mcp": "AI로 그리기",
-    "comments": "댓글 달기",
-    "teams": "팀과 협업하기",
-    "voiceChat": "음성 채팅",
-    "withExcalidrawPlus": "Excalidraw+에서",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "사람과 AI를 위한"
   }
 }

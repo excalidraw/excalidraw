@@ -1,8 +1,10 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
+    "signUp": "Eman izena",
+    "signIn": "Hasi saioa",
+    "upgrade": "Bertsio-berritu",
+    "tryExcalidrawPlus": "Probatu Excalidraw+",
+    "plusFreeTrial": "14 egun doan",
     "paste": "Itsatsi",
     "pasteAsPlaintext": "Itsatsi testu arrunt gisa",
     "pasteCharts": "Itsatsi grafikoak",
@@ -28,7 +30,7 @@
     "copyStyles": "Kopiatu estiloak",
     "pasteStyles": "Itsatsi estiloak",
     "stroke": "Marra",
-    "textColor": "",
+    "textColor": "Testuaren kolorea",
     "changeStroke": "Marraren kolorea aldatu",
     "background": "Atzeko planoa",
     "changeBackground": "Atzealdeko kolorea aldatu",
@@ -39,9 +41,9 @@
     "strokeStyle_dashed": "Marratua",
     "strokeStyle_dotted": "Puntukatua",
     "sloppiness": "Marraren trazoa",
-    "pressure": "",
-    "pressure_constant": "",
-    "pressure_variable": "",
+    "pressure": "Presioa",
+    "pressure_constant": "Konstantea",
+    "pressure_variable": "Aldakorra",
     "opacity": "Opakotasuna",
     "textAlign": "Testuaren lerrokapena",
     "edges": "Ertzak",
@@ -113,16 +115,18 @@
     "group": "Hautapena taldea bihurtu",
     "ungroup": "Desegin hautapenaren taldea",
     "collaborators": "Kolaboratzaileak",
-    "you": "",
+    "you": "Zu",
     "toggleGrid": "Txandakatu sareta",
-    "minimap": "",
-    "zoom": "",
+    "minimap": "Minimapa",
+    "zoom": "Zooma",
     "addToLibrary": "Gehitu liburutegira",
+    "addSelectionToLibrary": "Gehitu hautapena liburutegira",
     "removeFromLibrary": "Kendu liburutegitik",
     "libraryLoadingMessage": "Liburutegia kargatzen…",
     "libraries": "Arakatu liburutegiak",
     "loadingScene": "Eszena kargatzen…",
     "loadScene": "Fitxategitik kargatu",
+    "arrange": "Antolatu",
     "align": "Lerrokatu",
     "alignTop": "Lerrokatu goian",
     "alignBottom": "Lerrokatu behean",
@@ -147,7 +151,7 @@
     "increaseFontSize": "Handitu letra tamaina",
     "unbindText": "Askatu testua",
     "bindText": "Lotu testua edukiontziari",
-    "createContainerFromText": "Bilatu testua edukiontzi batean",
+    "createContainerFromText": "Bildu testua edukiontzi batean",
     "link": {
       "edit": "Editatu esteka",
       "editEmbed": "Editatu esteka kapsulagarria",
@@ -166,6 +170,7 @@
       "breakPolygon": "Ireki poligonoa",
       "convertToPolygon": "Bihurtu poligono"
     },
+    "convertToPieSlice": "Bihurtu sektore zirkular",
     "elementLock": {
       "lock": "Blokeatu",
       "unlock": "Desblokeatu",
@@ -184,29 +189,30 @@
     "zoomToFitViewport": "Zoom ikuspegira",
     "zoomToFitSelection": "Zoom hautapenera",
     "zoomToFit": "Egin zoom elementu guztiak ikusteko",
+    "zoomToFitEnlarge": "Egin zoom elementu guztiak ikusteko (handitu)",
     "installPWA": "Instalatu Excalidraw lokalean (PWA)",
     "autoResize": "Textu zabalera automatikoa aktibatu",
-    "toggleAutoResize": "",
+    "toggleAutoResize": "Txandakatu testuaren tamaina-doitze automatikoa",
     "imageCropping": "Irudia moztea",
     "unCroppedDimension": "Moztu gabeko dimentsioa",
     "copyElementLink": "Kopiatu esteka objektura",
     "linkToElement": "Estekatu objektura",
     "wrapSelectionInFrame": "Bildu hautapena marko batean",
-    "removeFrame": "",
-    "toggleWrap": "",
+    "removeFrame": "Kendu markoa",
+    "toggleWrap": "Bildu hautapena edo kendu bilgarria",
     "tab": "Tab",
     "shapeSwitch": "Aldatu forma",
     "preferences": "Hobespenak",
     "preferences_toolLock": "Erremintaren blokeoa",
-    "boxSelectionMode": "",
-    "boxSelectionContain": "",
-    "boxSelectionOverlap": "",
-    "arrowBinding": "Gezi azala",
+    "boxSelectionMode": "Hautatu",
+    "boxSelectionContain": "Inguratzea",
+    "boxSelectionOverlap": "Gainjartzea",
+    "arrowBinding": "Gezien lotura",
     "midpointSnapping": "Lotu erdiko puntuetara",
-    "showHints": "",
-    "inputDevice": "",
-    "inputDeviceTrackpad": "",
-    "inputDeviceMouse": ""
+    "showHints": "Tresna-barraren aholkuak",
+    "inputDevice": "Sarrera-gailua",
+    "inputDeviceTrackpad": "Trackpada",
+    "inputDeviceMouse": "Sagua"
   },
   "elementLink": {
     "title": "Estekatu objektura",
@@ -250,14 +256,14 @@
     "zoomIn": "Handiagotu",
     "zoomOut": "Txikiagotu",
     "resetZoom": "Leheneratu zooma",
-    "zoomToFit": "",
+    "zoomToFit": "Doitu pantailara",
     "menu": "Menua",
     "done": "Egina",
     "edit": "Editatu",
     "undo": "Desegin",
     "redo": "Berregin",
     "resetLibrary": "Leheneratu liburutegia",
-    "reset": "",
+    "reset": "Berrezarri",
     "createNewRoom": "Sortu gela berria",
     "fullScreen": "Pantaila osoa",
     "darkMode": "Modu iluna",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Ezin izan da oihal hutsa esportatu.",
     "couldNotCopyToClipboard": "Ezin izan da arbelean kopiatu.",
     "decryptFailed": "Ezin izan da deszifratu.",
+    "collabNewerVersion": "Kolaboratzaile batek Excalidraw-en bertsio berriago bat darabil. Kargatu berriro orria elkarlanean jarraitzeko.",
     "uploadedSecurly": "Kargatzea muturretik muturrerako zifratze bidez ziurtatu da, hau da, Excalidraw zerbitzariak eta hirugarrenek ezin dutela edukia irakurri.",
     "loadSceneOverridePrompt": "Kanpoko marrazkia kargatzeak lehendik duzun edukia ordezkatuko du. Jarraitu nahi duzu?",
     "collabStopOverridePrompt": "Saioa gelditzeak lokalean gordetako zure aurreko marrazkia gainidatziko du. Ziur zaude?\n\n(Zure marrazki lokala mantendu nahi baduzu, itxi arakatzailearen fitxa.)",
     "errorAddingToLibrary": "Ezin izan da elementua liburutegian gehitu",
     "errorRemovingFromLibrary": "Ezin izan da elementua liburutegitik kendu",
     "confirmAddLibrary": "Honek {{numShapes}} forma gehituko ditu zure liburutegian. Ziur zaude?",
-    "imageDoesNotContainScene": "Irudi honek ez dirudi eszena daturik duenik. Eszena kapsulatzea gaitu al duzu esportazioan?",
+    "imageDoesNotContainScene": "Irudi honek ez dirudi marrazkiaren daturik duenik. \"Sartu marrazkiaren datuak\" aktibatuta al zegoen esportatu zenean?",
     "cannotRestoreFromImage": "Ezin izan da eszena leheneratu irudi fitxategi honetatik",
     "invalidSceneUrl": "Ezin izan da eszena inportatu emandako URLtik. Gaizki eratuta dago edo ez du baliozko Excalidraw JSON daturik.",
     "resetLibrary": "Honek zure liburutegia garbituko du. Ziur zaude?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Ezin izan da irudia eskuratu.",
     "cannotResolveCollabServer": "Ezin izan da elkarlaneko zerbitzarira konektatu. Mesedez, berriro kargatu orria eta saiatu berriro.",
     "importLibraryError": "Ezin izan da liburutegia kargatu",
+    "saveFileError": "Ezin izan da fitxategia gorde. Saiatu berriro.",
+    "exportFileChanged": "PNGa ez da esportatu, fitxategiak aldaketa berriagoak dituelako.",
     "saveLibraryError": "Ezin izan da liburutegian gorde. Mesedez, gorde fitxategi lokal batetara aldaketarik ez galtzeko.",
     "collabSaveFailed": "Ezin izan da backend datu-basean gorde. Arazoak jarraitzen badu, zure fitxategia lokalean gorde beharko zenuke zure lana ez duzula galtzen ziurtatzeko.",
     "collabSaveFailed_sizeExceeded": "Ezin izan da backend datu-basean gorde, ohiala handiegia dela dirudi. Fitxategia lokalean gorde beharko zenuke zure lana galtzen ez duzula ziurtatzeko.",
@@ -345,19 +354,19 @@
     "eraser": "Borragoma",
     "frame": "Marko tresna",
     "magicframe": "Wireframetik kodera",
-    "stickynote": "",
+    "stickynote": "Ohar itsaskorra",
     "embeddable": "Web kapsulatzea",
     "laser": "Laser punteroa",
-    "autoshape": "",
-    "bucketfill": "",
+    "autoshape": "Marrazkitik formara",
+    "bucketfill": "Pintura-ontzia",
     "hand": "Eskua (panoratze tresna)",
     "extraTools": "Tresna gehiago",
     "mermaidToExcalidraw": "Mermaid-etik Excalidraw-ra",
     "convertElementType": "Aldatu forma mota"
   },
   "bucketfill": {
-    "noRegion": "",
-    "tooComplex": ""
+    "noRegion": "Ezin izan da hemen betetzeko eremu itxirik aurkitu.",
+    "tooComplex": "Eremu hau konplexuegia da betetzeko."
   },
   "element": {
     "rectangle": "Laukizuzena",
@@ -371,7 +380,7 @@
     "group": "Taldea",
     "frame": "Markoa",
     "magicframe": "Wireframetik kodera",
-    "stickynote": "",
+    "stickynote": "Ohar itsaskorra",
     "embeddable": "Web kapsulatzea",
     "selection": "Hautapena",
     "iframe": "IFramea"
@@ -390,18 +399,18 @@
     "freeDraw": "Egin klik eta arrastatu, askatu amaitutakoan",
     "text": "Aholkua: testua gehitu dezakezu edozein lekutan klik bikoitza eginez hautapen tresnarekin",
     "embeddable": "Egin klik eta arrastatu webgunea kapsulatzeko",
-    "stickynote": "",
-    "autoshape": "",
+    "stickynote": "Egin klik ohar bat jartzeko, edo arrastatu tamaina emateko",
+    "autoshape": "Marraztu laukizuzenak, zirkuluak, erronboak, lerroak eta geziak",
     "text_selected": "Klik bikoitza edo sakatu {{shortcut}} testua editatzeko",
     "text_editing": "Sakatu {{shortcut_1}} edo {{shortcut_2}} edizioa amaitzeko",
-    "toggleTextAutoResize": "",
+    "toggleTextAutoResize": "{{shortcut}} testuaren tamaina-doitze automatikoa txandakatzeko",
     "linearElementMulti": "Egin klik azken puntuan edo sakatu {{shortcut_1}} edo {{shortcut_2}} amaitzeko",
     "lockAngle": "Angelua mugatu dezakezu {{shortcut}} helduta",
     "resize": "Proportzioak mugatu ditzakezu {{shortcut_1}} helduta tamaina aldatzean, heldu {{shortcut_2}} erdigunetik tamaina aldatzeko",
     "resizeImage": "Libreki alda dezakezu tamaina {{shortcut_1}} helduta, heldu {{shortcut_2}} tamaina erdigunetik aldatzeko",
-    "resizeStickyNote": "",
+    "resizeStickyNote": "eduki sakatuta {{shortcut_1}} tamaina askatasunez aldatzeko, {{shortcut_2}} erdigunetik aldatzeko",
     "rotate": "Angeluak mugatu ditzakezu {{shortcut}} helduta biratzen duzun bitartean",
-    "toggleArrowhead": "",
+    "toggleArrowhead": "Egin klik bikoitza gezi-punta txandakatzeko",
     "lineEditor_info": "Heldu {{shortcut_1}} eta egin klik bikoitza edo sakatu {{shortcut_2}} puntuak editatzeko",
     "lineEditor_line_info": "Egin klik bikoitza edo sakatu {{shortcut}} puntuak editatzeko",
     "lineEditor_pointSelected": "Sakatu {{shortcut_1}} puntua(k) kentzeko, {{shortcut_2}} bikoizteko edo arrastatu mugitzeko",
@@ -410,7 +419,7 @@
     "bindTextToElement": "{{shortcut}} testua gehitzeko",
     "createFlowchart": "{{shortcut}} fluxu-diagrama sortzeko",
     "deepBoxSelect": "Heldu {{shortcut}} sakon hautatzeko eta arrastatzea saihesteko",
-    "cycleSelection": "",
+    "cycleSelection": "Egin klik {{shortcut}} sakatuta gainjarritako elementuen artean txandakatzeko, edo arrastatu bikoizteko",
     "eraserRevert": "Heldu {{shortcut}} leheneratzeko ezabatzeko markatutako elementuak",
     "firefox_clipboard_write": "Ezaugarri hau \"dom.events.asyncClipboard.clipboardItem\" marka \"true\" gisa ezarrita gaitu daiteke. Firefox-en arakatzailearen banderak aldatzeko, bisitatu \"about:config\" orrialdera.",
     "disableSnapping": "Heldu {{shortcut}} doiketa desgaitzeko",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Ezin da oihala aurreikusi",
+    "pngTooLarge": "PNG hau handiegia da esportatzeko. Saiatu hautapen txikiago batekin, eskala txikiago batekin edo SVGrekin.",
     "canvasTooBig": "Agian oihala handiegia da.",
     "canvasTooBigTip": "Aholkua: saiatu urrunen dauden elementuak pixka bat hurbiltzen."
   },
@@ -436,7 +446,7 @@
   "roomDialog": {
     "desc_intro": "Gonbidatu jendea zure marrazkira.",
     "desc_privacy": "Lasai, sesioa encriptatua dago eta erabat pribatua da. Gure zerbitzarian ere ezin da ikusi zure marrazkia.",
-    "button_startSession": "Hasi saioa",
+    "button_startSession": "Abiarazi saioa",
     "button_stopSession": "Itxi saioa",
     "desc_inProgressIntro": "Zuzeneko lankidetza saioa abian da.",
     "desc_shareLink": "Partekatu esteka hau elkarlanean aritu nahi duzun edonorekin:",
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Kendu hautatutako elementuak liburutegitik"
   },
   "imageExportDialog": {
-    "header": "Esportatu irudia",
+    "pngExported": "PNGa esportatu da",
+    "cancelPng": "Utzi PNG esportazioa",
+    "cancelPngSave": "Utzi PNGa gordetzeari",
+    "finishingPng": "PNG esportazioa amaitzen",
+    "backgroundExport": "Exekutatu atzeko planoan",
+    "stopPng": {
+      "title": "PNG esportazioa gelditu?",
+      "message": "PNG berria ez dago amaituta. {{fileName}} ordezkatzen ari bazara, haren eduki zaharra dagoeneko galdu da.",
+      "keep": "Jarraitu esportatzen",
+      "stop": "Gelditu esportazioa"
+    },
+    "savePng": "Gorde PNGa",
+    "largeClipboard": {
+      "title": "Irudi hau handiegia da arbelerako",
+      "message": "Irudi handiek memoria asko erabil dezakete eta itsasteak huts egin dezake. Excalidraw-ek {{limit}} megapixelera mugatzen ditu arbelerako kopiak.",
+      "saveHint": "Kopiatu irudi txikiago bat edo gorde PNG bat bereizmen osoa izateko.",
+      "copy": "Kopiatu {{width}} × {{height}} tamainan"
+    },
+    "largePng": {
+      "title": "PNG oso handi bat esportatu?",
+      "overLimit": "PNG honek tamaina-muga gainditzen du",
+      "message": "Hainbeste pixel esportatzeak denbora behar izan dezake. Aplikazio batzuek arazoak izan ditzakete irudia irekitzeko. Tamaina ustekabekoa iruditzen bazaizu, begiratu ea urruneko elementurik dagoen.",
+      "reduce": "Horren ordez, marrazkia 1× eskalan esporta dezakezu. Zure ohiko eskala ez da aldatuko.",
+      "atOne": "Esportatu 1× eskalan ({{width}} × {{height}})",
+      "proceed": "Esportatu hala ere"
+    },
+    "header": "Esportatu",
     "label": {
       "withBackground": "Atzeko planoa",
+      "scaleMatchesDisplay": "{{scale}}× pantaila honekin bat dator",
+      "fileType": "Fitxategi mota",
       "onlySelected": "Hautapena soilik",
       "darkMode": "Modu iluna",
-      "embedScene": "Txertatu eszena",
+      "embedScene": "Sartu marrazkiaren datuak",
       "scale": "Eskala",
       "padding": "Betegarria"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Esportatu PNG gisa",
       "exportToSvg": "Esportatu SVG gisa",
-      "copyPngToClipboard": "Kopiatu PNG arbelera"
+      "copyPngToClipboard": "Kopiatu PNG arbelera",
+      "copySvgToClipboard": "Kopiatu SVG arbelera"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiatu arbelean"
+      "download": "Deskargatu {{type}}"
+    },
+    "hint": {
+      "embedScene": "Inportatu fitxategia geroago marrazkia editatzeko"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Angelua",
+    "arcSweep": "Anplitudea",
+    "arcStart": "Hasiera",
+    "arcShowInDegrees": "{{property}} (egin klik graduetan ikusteko)",
+    "arcShowInPercent": "{{property}} (egin klik ehunekotan ikusteko)",
     "shapes": "Formak",
     "height": "Altuera",
     "scene": "Eszena",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "{filename}-n gorde da",
     "canvas": "oihala",
     "selection": "hautapena",
-    "pasteAsSingleElement": "Erabili {{shortcut}} elementu bakar gisa itsasteko,\nedo itsatsi lehendik dagoen testu-editore batean",
+    "pastedAsSingleText": "Testu-elementu bakar gisa itsatsi da.",
+    "splitIntoTextElements": "Zatitu testu-elementu bereizietan",
+    "pastedAsTextElements": "Testu-elementu bereizi gisa itsatsi da.",
+    "pasteAsSingleText": "Itsatsi testu-elementu bakar gisa",
     "unableToEmbed": "Url hau txertatzea ez da une honetan onartzen. Sortu issue bat GitHub-en Urla zerrenda zurian sartzea eskatzeko",
     "unrecognizedLinkFormat": "Kapsulatu duzun esteka ez dator bat espero den formatuarekin. Mesedez, saiatu iturburu-guneak emandako 'kapsulatu' katea itsasten",
     "elementLinkCopied": "Esteka arbelean kopiatu da"
@@ -632,10 +679,10 @@
     "shades": "Ñabardurak",
     "hexCode": "Hez kodea",
     "noShades": "Kolore honetarako ez dago ñabardurarik eskuragarri",
-    "invalidColor": "",
-    "invalidHexLength": "",
-    "topPicksTip": "",
-    "resetTopPicks": ""
+    "invalidColor": "Kolorea ez da baliozkoa",
+    "invalidHexLength": "Hex kodeak 3, 4, 6 edo 8 karaktere izan behar ditu",
+    "topPicksTip": "Aholkua: arrastatu edozein kolore zure gogokoetara finkatzeko",
+    "resetTopPicks": "Berrezarri gogoko lehenetsiak"
   },
   "overwriteConfirm": {
     "action": {
@@ -669,26 +716,26 @@
     }
   },
   "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
+    "replace": "Jaregin edukia ordezkatzeko",
+    "add": "Jaregin oihalera gehitzeko",
+    "importLibrary": "Jaregin liburutegia inportatzeko",
+    "replaceHint": "Eduki sakatuta <shift>Shift</shift> lehendik dagoen edukia mantentzeko",
+    "keepHint": "Lehendik duzun edukia mantenduko da",
+    "libraryHint": "Liburutegi-fitxategiak lehendik daudenei gehituko zaizkie",
+    "replacedToast": "Edukia ordezkatu da. {{shortcut}} desegiteko"
   },
   "mermaid": {
     "title": "Mermaid-etik Excalidraw-ra",
     "button": "Txertatu",
-    "description": "",
+    "description": "<flowchartLink>Fluxu-diagramak</flowchartLink>, <sequenceLink>sekuentzia-diagramak</sequenceLink>, <classLink>klase-diagramak</classLink>, <stateLink>egoera-diagramak</stateLink>, <erdLink>entitate-erlazio diagramak</erdLink>, <ganttLink>Gantt diagramak</ganttLink>, <quadrantLink>koadrante-diagramak</quadrantLink> eta <timelineLink>denbora-lerroak</timelineLink> Excalidraw elementu bihurtzen dira. Beste motak irudi gisa txertatzen dira.",
     "syntax": "Mermaid sintaxia",
     "preview": "Aurrebista",
     "label": "Mermaid",
-    "inputPlaceholder": "",
+    "inputPlaceholder": "Idatzi hemen Mermaid diagramaren definizioa...",
     "autoFixAvailable": "Konponketa automatikoa eskuragarri dago",
-    "loadError": "",
-    "loadErrorReload": "",
-    "reload": ""
+    "loadError": "Ezin izan da Mermaid kargatu. Egiaztatu Interneteko konexioa eta saiatu berriro.",
+    "loadErrorReload": "Ezin izan da Mermaid kargatu. Kargatu berriro orria berriz saiatzeko.",
+    "reload": "Kargatu berriro"
   },
   "ttd": {
     "error": "Errorea!"
@@ -713,7 +760,7 @@
     "placeholder": {
       "title": "Diseina dezagun zure diagrama",
       "description": "Deskribatu sortu nahi duzun diagrama eta guk sortuko dugu.",
-      "hint": ""
+      "hint": "Oraingoz fluxu-, sekuentzia-, klase-, egoera- eta entitate-erlazio diagramak ezagutzen ditugu."
     },
     "preview": "Aurrebista",
     "insert": "Txertatu",
@@ -744,10 +791,20 @@
       "old": "zaharra"
     },
     "sceneFonts": "Eszena honetan",
+    "favoriteFonts": "Gogokoak",
     "availableFonts": "Letra mota erabilgarriak",
+    "loadMore": "Arakatu letra mota gehiago",
+    "loadingMore": "Kargatzen…",
+    "searchForMore": "Erabili bilaketa gehiago aurkitzeko",
+    "addToFavorites": "Arrastatu gogokoetara",
+    "removeFromFavorites": "Kendu gogokoetatik",
+    "searchResults": "Bilaketaren emaitzak",
+    "moreResults": "+{{count}} gehiago, jarraitu idazten zehazteko",
+    "didYouMean": "Hau esan nahi zenuen…",
     "empty": "Ez da letra motarik aurkitu",
-    "topPicksTip": "",
-    "resetTopPicks": ""
+    "searching": "Bilatzen…",
+    "topPicksTip": "Arrastatu letra mota bat finkatzeko",
+    "resetTopPicks": "Berrezarri gogoko lehenetsiak"
   },
   "userList": {
     "empty": "Ez da erabiltzailerik aurkitu",
@@ -785,16 +842,5 @@
     "spacebar": "Zuriunea",
     "delete": "Ezabatu",
     "mmb": "Korritzeko gurpila"
-  },
-  "promoBanner": {
-    "presentations": "Aurkezpenak",
-    "mcp": "Marraztu AAz",
-    "comments": "Iruzkinak egin",
-    "teams": "Talde-lana",
-    "voiceChat": "Ahots-txata",
-    "withExcalidrawPlus": "Excalidraw+-ekin",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "gizaki & AArentzat"
   }
 }

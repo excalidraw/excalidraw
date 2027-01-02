@@ -3,12 +3,14 @@
     "signUp": "สมัครสมาชิก",
     "signIn": "เข้าสู่ระบบ",
     "upgrade": "อัปเกรด",
+    "tryExcalidrawPlus": "ลองใช้ Excalidraw+",
+    "plusFreeTrial": "ฟรี 14 วัน",
     "paste": "วาง",
     "pasteAsPlaintext": "วางโดยไม่มีการจัดรูปแบบ",
     "pasteCharts": "วางแผนภูมิ",
     "chartType_bar": "แผนภูมิแท่ง",
     "chartType_line": "แผนภูมิเส้น",
-    "chartType_radar": "แผนภูมิแท่ง",
+    "chartType_radar": "แผนภูมิเรดาร์",
     "chartType_plaintext": "ข้อความธรรมดา",
     "selectAll": "เลือกทั้งหมด",
     "multiSelect": "เพิ่มองค์ประกอบในการเลือก",
@@ -18,7 +20,7 @@
     "copyAsPng": "คัดลองไปยังคลิปบอร์ดเป็น PNG",
     "copyAsSvg": "คัดลองไปยังคลิปบอร์ดเป็น SVG",
     "copyText": "คัดลองไปยังคลิปบอร์ดเป็นข้อความ",
-    "copySource": "คัดลอกไปยังคลิปบอร์ด",
+    "copySource": "คัดลอกซอร์สโค้ดไปยังคลิปบอร์ด",
     "convertToCode": "แปลงไปยังโค้ด",
     "bringForward": "นำขึ้นข้างบน",
     "sendToBack": "ย้ายไปข้างล่าง",
@@ -82,7 +84,7 @@
     "medium": "กลาง",
     "large": "ใหญ่",
     "veryLarge": "ใหญ่มาก",
-    "solid": "เส้นทึบ",
+    "solid": "สีทึบ",
     "hachure": "เส้นลายขวานสับ",
     "zigzag": "ซิกแซก",
     "crossHatch": "เครื่องหมายไขว้",
@@ -118,11 +120,13 @@
     "minimap": "แผนที่ย่อ",
     "zoom": "ซูม",
     "addToLibrary": "เพิ่มไปในคลัง",
+    "addSelectionToLibrary": "เพิ่มสิ่งที่เลือกไปในคลัง",
     "removeFromLibrary": "นำออกจากคลัง",
     "libraryLoadingMessage": "กำลังโหลดคลัง...",
     "libraries": "เรียกดูไลบรารี",
     "loadingScene": "กำลังโหลดฉาก",
     "loadScene": "โหลดฉากจากไฟล์",
+    "arrange": "จัดเรียง",
     "align": "จัดตำแหน่ง",
     "alignTop": "จัดชิดด้านบน",
     "alignBottom": "จัดชิดด้านล่าง",
@@ -166,6 +170,7 @@
       "breakPolygon": "ยกเลิกรูปหลายเหลี่ยม",
       "convertToPolygon": "แปลงเป็นรูปหลายเหลี่ยม"
     },
+    "convertToPieSlice": "แปลงเป็นชิ้นพาย",
     "elementLock": {
       "lock": "ล็อก",
       "unlock": "ปลดล็อก",
@@ -173,7 +178,7 @@
       "unlockAll": "ปลดล็อกทั้งหมด"
     },
     "statusPublished": "เผยแพร่",
-    "sidebarLock": "ปิดแถบด้านข้างเอาไว้",
+    "sidebarLock": "เปิดแถบด้านข้างค้างไว้",
     "selectAllElementsInFrame": "เลือกองค์ประกอบทั้งหมดในกรอบ",
     "removeAllElementsFromFrame": "ลบองค์ประกอบทั้งหมดในกรอบ",
     "eyeDropper": "เลือกสีผืนผ้าใบ",
@@ -184,9 +189,10 @@
     "zoomToFitViewport": "ซูมให้พอดีกับพื้นที่แสดงผล",
     "zoomToFitSelection": "ซูมให้พอดีกับสิ่งที่เลือก",
     "zoomToFit": "ซูมให้พอดีกับองค์ประกอบทั้งหมด",
+    "zoomToFitEnlarge": "ซูมให้พอดีกับองค์ประกอบทั้งหมด (ขยาย)",
     "installPWA": "ติดตั้ง Excalidraw ในเครื่อง (PWA)",
     "autoResize": "เปิดใช้การปรับขนาดข้อความอัตโนมัติ",
-    "toggleAutoResize": "",
+    "toggleAutoResize": "เปิด/ปิดการปรับขนาดข้อความอัตโนมัติ",
     "imageCropping": "การครอบตัดรูปภาพ",
     "unCroppedDimension": "ขนาดก่อนครอบตัด",
     "copyElementLink": "คัดลอกลิงค์ไปสู่วัตถุ",
@@ -225,7 +231,7 @@
     }
   },
   "search": {
-    "title": "ใช้บนผืนผ้าใบ",
+    "title": "ค้นหาบนผืนผ้าใบ",
     "noMatch": "ไม่พบรายการที่ตรงกัน...",
     "singleResult": "ผลลัพธ์",
     "multipleResults": "ผลลัพธ์",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "ไม่สามารถนำออกจากผืนผ้าใบที่ว่างเปล่าได้",
     "couldNotCopyToClipboard": "ไม่สามารถคัดลอกไปยังคลิปบอร์ดได้",
     "decryptFailed": "ไม่สามารถถอดรหัสข้อมูลได้",
+    "collabNewerVersion": "ผู้ทำงานร่วมกันใช้ Excalidraw เวอร์ชันใหม่กว่า โหลดหน้านี้ใหม่เพื่อทำงานร่วมกันต่อ",
     "uploadedSecurly": "การอัพโหลดได้ถูกเข้ารหัสแบบ end-to-end หมายความว่าเซิร์ฟเวอร์ของ Excalidraw และบุคคลอื่นไม่สามารถอ่านข้อมูลได้",
     "loadSceneOverridePrompt": "การโหลดภาพวาดจากภายนอกจะแทนที่เนื้อหาปัจจุบันของคุณ ต้องการดำเนินการต่อหรือไม่?",
     "collabStopOverridePrompt": "การหยุดเซสชันจะเขียนทับภาพวาดก่อนหน้าของคุณที่บันทึกไว้ในเครื่อง คุณแน่ใจหรือไม่?\n\n(หากต้องการเก็บภาพวาดในเครื่องไว้ เพียงปิดแท็บเบราว์เซอร์แทน)",
     "errorAddingToLibrary": "ไม่สามารถเพิ่มรายการเข้าไปในคลังได้",
     "errorRemovingFromLibrary": "ไม่สามารถลบรายการนี้ออกจากคลังได้",
     "confirmAddLibrary": "การดำเนินการนี้จะเพิ่มรูปร่าง {{numShapes}} รายการลงในคลังของคุณ คุณแน่ใจหรือไม่?",
-    "imageDoesNotContainScene": "รูปภาพนี้ดูเหมือนจะไม่มีข้อมูลฉากอยู่ คุณได้เปิดใช้การฝังฉากตอนส่งออกหรือไม่?",
+    "imageDoesNotContainScene": "รูปภาพนี้ดูเหมือนจะไม่มีข้อมูลภาพวาดอยู่ ได้เปิด \"รวมข้อมูลภาพวาด\" ไว้ตอนส่งออกหรือไม่?",
     "cannotRestoreFromImage": "ไม่สามารถกู้คืนฉากจากไฟล์รูปภาพนี้ได้",
     "invalidSceneUrl": "ไม่สามารถนำเข้าฉากจาก URL ที่ระบุได้ เนื่องจาก URL มีรูปแบบไม่ถูกต้อง หรือไม่มีข้อมูล JSON ของ Excalidraw ที่ถูกต้อง",
     "resetLibrary": "การดำเนินการนี้จะล้างคลังของคุณ คุณแน่ใจหรือไม่?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "ดึงรูปภาพไม่สำเร็จ",
     "cannotResolveCollabServer": "ไม่สามารถเชื่อต่อกับ collab เซิร์ฟเวอร์ได้ โปรดลองโหลดหน้านี้ใหม่และลองอีกครั้ง",
     "importLibraryError": "ไม่สามารถโหลดคลังได้",
+    "saveFileError": "ไม่สามารถบันทึกไฟล์ได้ โปรดลองอีกครั้ง",
+    "exportFileChanged": "ไม่ได้ส่งออก PNG เนื่องจากไฟล์มีการเปลี่ยนแปลงที่ใหม่กว่า",
     "saveLibraryError": "ไม่สามารถบันทึกคลังลงในที่เก็บข้อมูลได้ โปรดบันทึกคลังเป็นไฟล์ในเครื่องเพื่อไม่ให้การเปลี่ยนแปลงสูญหาย",
     "collabSaveFailed": "ไม่สามารถบันทึกลงในฐานข้อมูลแบ็กเอนด์ได้ หากยังมีปัญหาอยู่ คุณควรบันทึกไฟล์ลงในเครื่องของคุณเพื่อให้แน่ใจว่างานของคุณจะไม่สูญหาย",
     "collabSaveFailed_sizeExceeded": "ไม่สามารถบันทึกลงฐานข้อมูลแบ็กเอนด์ได้ เนื่องจากผืนผ้าใบดูเหมือนจะมีขนาดใหญ่เกินไป คุณควรบันทึกไฟล์ลงในเครื่องเพื่อไม่ให้งานของคุณสูญหาย",
@@ -394,7 +403,7 @@
     "autoshape": "วาดสี่เหลี่ยมผืนผ้า วงกลม รูปเพชร เส้น และลูกศร",
     "text_selected": "ดับเบิลคลิกหรือกด {{shortcut}} เพื่อแก้ไขข้อความ",
     "text_editing": "กด {{shortcut_1}} หรือ {{shortcut_2}} เพื่อเสร็จสิ้นการแก้ไข",
-    "toggleTextAutoResize": "",
+    "toggleTextAutoResize": "กด {{shortcut}} เพื่อเปิด/ปิดการปรับขนาดข้อความอัตโนมัติ",
     "linearElementMulti": "คลิกที่จุดสุดท้าย หรือกด {{shortcut_1}} หรือ {{shortcut_2}} เพื่อเสร็จสิ้น",
     "lockAngle": "คุณสามารถจำกัดมุมได้โดยกด {{shortcut}} ค้างไว้",
     "resize": "คุณสามารถจำกัดสัดส่วนได้โดยกด {{shortcut_1}} ค้างไว้ขณะปรับขนาด\nกด {{shortcut_2}} ค้างไว้เพื่อปรับขนาดจากจุดกึ่งกลาง",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "ไม่สามารถแสดงตัวอย่างได้",
+    "pngTooLarge": "PNG นี้ใหญ่เกินกว่าจะส่งออกได้ ลองเลือกพื้นที่ให้เล็กลง ลดอัตราส่วน หรือใช้ SVG",
     "canvasTooBig": "ผืนผ้าใบอาจมีขนาดใหญ่เกินไป",
     "canvasTooBigTip": "เคล็ดลับ: ลองเลื่อนองค์ประกอบที่อยู่ไกลที่สุดให้เข้ามาใกล้กันมากขึ้น"
   },
@@ -456,7 +466,7 @@
     "disk_button": "บันทึกเป็นไฟล์",
     "link_title": "ลิงก์ที่สามารถแชร์ได้",
     "link_details": "ส่งออกเป็นลิงก์แบบอ่านอย่างเดียว",
-    "link_button": "ส่งออกไปยังไฟล์",
+    "link_button": "ส่งออกเป็นลิงก์",
     "excalidrawplus_description": "บันทึกฉากไปยังพื้นที่ทำงาน Excalidraw+ ของคุณ",
     "excalidrawplus_button": "ส่งออก",
     "excalidrawplus_exportError": "ไม่สามารถส่งออกไปที่ Excalidraw+ ได้ในขณะนี้"
@@ -464,7 +474,7 @@
   "helpDialog": {
     "blog": "อ่านบล็อกของพวกเรา",
     "click": "คลิก",
-    "deepSelect": "การเลือเชิงลึก",
+    "deepSelect": "การเลือกเชิงลึก",
     "deepBoxSelect": "เลือกเชิงลึกภายในกรอบการเลือก และป้องกันการลาก",
     "createFlowchart": "สร้างผังงานจากองค์ประกอบทั่วไป",
     "navigateFlowchart": "นำทางในผังงาน",
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "นำรายการที่เลือกออกจากคลัง"
   },
   "imageExportDialog": {
-    "header": "ส่งออกเป็นรูปภาพ",
+    "pngExported": "ส่งออก PNG แล้ว",
+    "cancelPng": "ยกเลิกการส่งออก PNG",
+    "cancelPngSave": "ยกเลิกการบันทึก PNG",
+    "finishingPng": "กำลังส่งออก PNG ให้เสร็จสิ้น",
+    "backgroundExport": "ทำงานในเบื้องหลัง",
+    "stopPng": {
+      "title": "หยุดส่งออก PNG หรือไม่?",
+      "message": "PNG ใหม่ยังไม่เสร็จ หากคุณกำลังเขียนทับ {{fileName}} เนื้อหาเดิมได้หายไปแล้ว",
+      "keep": "ส่งออกต่อ",
+      "stop": "หยุดส่งออก"
+    },
+    "savePng": "บันทึก PNG",
+    "largeClipboard": {
+      "title": "รูปภาพนี้ใหญ่เกินไปสำหรับคลิปบอร์ด",
+      "message": "รูปภาพขนาดใหญ่อาจใช้หน่วยความจำมากและวางไม่สำเร็จ Excalidraw จำกัดการคัดลอกไปยังคลิปบอร์ดไว้ที่ {{limit}} เมกะพิกเซล",
+      "saveHint": "คัดลอกรูปภาพที่เล็กลง หรือบันทึก PNG เพื่อให้ได้ความละเอียดเต็ม",
+      "copy": "คัดลอกที่ขนาด {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "ส่งออก PNG ขนาดใหญ่มากหรือไม่?",
+      "overLimit": "PNG นี้เกินขีดจำกัดขนาด",
+      "message": "การส่งออกพิกเซลจำนวนมากขนาดนี้อาจใช้เวลาสักครู่ บางแอปอาจมีปัญหาในการเปิดรูปภาพ หากขนาดดูผิดปกติ ให้ตรวจสอบว่ามีองค์ประกอบที่อยู่ไกลออกไปหรือไม่",
+      "reduce": "คุณสามารถส่งออกภาพวาดนี้ที่ 1× แทนได้ อัตราส่วนที่คุณใช้ตามปกติจะยังคงเดิม",
+      "atOne": "ส่งออกที่ 1× ({{width}} × {{height}})",
+      "proceed": "ส่งออกต่อไป"
+    },
+    "header": "ส่งออก",
     "label": {
       "withBackground": "พื้นหลัง",
+      "scaleMatchesDisplay": "{{scale}}× ตรงกับหน้าจอนี้",
+      "fileType": "ประเภทไฟล์",
       "onlySelected": "เฉพาะที่เลือก",
       "darkMode": "โหมดกลางคืน",
-      "embedScene": "ฝังฉาก",
+      "embedScene": "รวมข้อมูลภาพวาด",
       "scale": "อัตราส่วน",
       "padding": "การเว้นระยะ"
     },
@@ -547,14 +585,16 @@
       "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น"
     },
     "title": {
-      "exportToPng": "ส่งออกไปเป็น SVG",
+      "exportToPng": "ส่งออกไปเป็น PNG",
       "exportToSvg": "ส่งออกไปเป็น SVG",
-      "copyPngToClipboard": "คัดลอก PNG ไปยังคลิปบอร์ด"
+      "copyPngToClipboard": "คัดลอก PNG ไปยังคลิปบอร์ด",
+      "copySvgToClipboard": "คัดลอก SVG ไปยังคลิปบอร์ด"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "คัดลอกไปยังคลิปบอร์ด"
+      "download": "ดาวน์โหลด {{type}}"
+    },
+    "hint": {
+      "embedScene": "นำเข้าไฟล์ภายหลังเพื่อแก้ไขภาพวาด"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "องศา",
+    "arcSweep": "มุมส่วนโค้ง",
+    "arcStart": "จุดเริ่มต้น",
+    "arcShowInDegrees": "{{property}} (คลิกเพื่อแสดงเป็นองศา)",
+    "arcShowInPercent": "{{property}} (คลิกเพื่อแสดงเป็นเปอร์เซ็นต์)",
     "shapes": "รูปร่าง",
     "height": "ความสูง",
     "scene": "ฉาก",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "บันทึกเป็น {filename}",
     "canvas": "ผืนผ้าใบ",
     "selection": "การเลือก",
-    "pasteAsSingleElement": "ใช้ {{shortcut}} เพื่อวางเป็นองค์ประกอบเดียว\nหรือวางลงในตัวแก้ไขข้อความที่มีอยู่",
+    "pastedAsSingleText": "วางเป็นองค์ประกอบข้อความเดียวแล้ว",
+    "splitIntoTextElements": "แยกเป็นองค์ประกอบข้อความต่างหาก",
+    "pastedAsTextElements": "วางเป็นองค์ประกอบข้อความแยกกันแล้ว",
+    "pasteAsSingleText": "วางเป็นองค์ประกอบข้อความเดียว",
     "unableToEmbed": "ขณะนี้ไม่อนุญาตให้ฝัง URL นี้ โปรดเปิด issue บน GitHub เพื่อขอให้เพิ่ม URL นี้ในรายการที่อนุญาต",
     "unrecognizedLinkFormat": "ลิงก์ที่คุณฝังไม่ตรงกับรูปแบบที่คาดไว้ โปรดลองวางสตริง 'embed' ที่เว็บไซต์ต้นทางให้มา",
     "elementLinkCopied": "คัดลอกไปยังคลิปบอร์ดแล้ว"
@@ -629,7 +676,7 @@
     "color": "สี",
     "mostUsedCustomColors": "สีกำหนดเองที่ใช้บ่อยที่สุด",
     "colors": "สี",
-    "shades": "รูปร่าง",
+    "shades": "เฉดสี",
     "hexCode": "Hex code",
     "noShades": "ไม่มีเฉดสีสำหรับสีนี้",
     "invalidColor": "สีไม่ถูกต้อง",
@@ -744,9 +791,19 @@
       "old": "เก่า"
     },
     "sceneFonts": "ในฉากนี้",
+    "favoriteFonts": "รายการโปรด",
     "availableFonts": "แบบอักษรที่มี",
+    "loadMore": "เรียกดูแบบอักษรเพิ่มเติม",
+    "loadingMore": "กำลังโหลด…",
+    "searchForMore": "ใช้การค้นหาเพื่อดูเพิ่มเติม",
+    "addToFavorites": "ลากไปยังรายการโปรด",
+    "removeFromFavorites": "นำออกจากรายการโปรด",
+    "searchResults": "ผลการค้นหา",
+    "moreResults": "อีก {{count}} รายการ พิมพ์ต่อเพื่อจำกัดผลลัพธ์",
+    "didYouMean": "คุณหมายถึง…",
     "empty": "ไม่พบแบบอักษร",
-    "topPicksTip": "เคล็ดลับ: ลากแบบอักษรใดก็ได้ไปวางที่แบบอักษรโปรดเพื่อปักหมุด",
+    "searching": "กำลังค้นหา…",
+    "topPicksTip": "ลากแบบอักษรเพื่อปักหมุด",
     "resetTopPicks": "รีเซ็ตแบบอักษรโปรดเป็นค่าเริ่มต้น"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "อวกาศ",
     "delete": "ลบ",
     "mmb": "ล้อเมาส์"
-  },
-  "promoBanner": {
-    "presentations": "",
-    "mcp": "",
-    "comments": "",
-    "teams": "",
-    "voiceChat": "",
-    "withExcalidrawPlus": "",
-    "excalidrawPlusMcp": "",
-    "cli": "",
-    "cliTagline": ""
   }
 }

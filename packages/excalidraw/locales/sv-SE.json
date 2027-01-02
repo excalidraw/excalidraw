@@ -2,7 +2,9 @@
   "labels": {
     "signUp": "Registrera dig",
     "signIn": "Logga in",
-    "upgrade": "",
+    "upgrade": "Uppgradera",
+    "tryExcalidrawPlus": "Testa Excalidraw+",
+    "plusFreeTrial": "14 dagar gratis",
     "paste": "Klistra in",
     "pasteAsPlaintext": "Klistra som oformaterad text",
     "pasteCharts": "Klistra in diagram",
@@ -115,14 +117,16 @@
     "collaborators": "Medarbetare",
     "you": "Du",
     "toggleGrid": "Visa/dölj rutnät",
-    "minimap": "",
-    "zoom": "",
+    "minimap": "Minikarta",
+    "zoom": "Zoom",
     "addToLibrary": "Lägg till i biblioteket",
+    "addSelectionToLibrary": "Lägg till markering i biblioteket",
     "removeFromLibrary": "Ta bort från bibliotek",
     "libraryLoadingMessage": "Laddar bibliotek…",
     "libraries": "Bläddra i bibliotek",
     "loadingScene": "Laddar skiss…",
     "loadScene": "Ladda scen från fil",
+    "arrange": "Ordna",
     "align": "Justera",
     "alignTop": "Justera överkant",
     "alignBottom": "Justera underkant",
@@ -147,7 +151,7 @@
     "increaseFontSize": "Öka fontstorleken",
     "unbindText": "Koppla bort text",
     "bindText": "Bind texten till behållaren",
-    "createContainerFromText": "Radbryt text i en avgränsad yta",
+    "createContainerFromText": "Placera text i en behållare",
     "link": {
       "edit": "Redigera länk",
       "editEmbed": "Redigera inbäddningsbar länk",
@@ -166,6 +170,7 @@
       "breakPolygon": "Dela polygon",
       "convertToPolygon": "Konvertera till polygon"
     },
+    "convertToPieSlice": "Konvertera till cirkelsektor",
     "elementLock": {
       "lock": "Lås",
       "unlock": "Lås upp",
@@ -184,26 +189,27 @@
     "zoomToFitViewport": "Zooma för att passa in i vyn",
     "zoomToFitSelection": "Zooma för att passa urval",
     "zoomToFit": "Zooma för att rymma alla element",
+    "zoomToFitEnlarge": "Zooma för att rymma alla element (förstora)",
     "installPWA": "Installera Excalidraw lokalt (PWA)",
     "autoResize": "Aktivera automatisk skalning av text",
-    "toggleAutoResize": "",
+    "toggleAutoResize": "Växla automatisk skalning av text",
     "imageCropping": "Bildbeskärning",
     "unCroppedDimension": "Obeskuren dimension",
     "copyElementLink": "Kopiera länk till objektet",
     "linkToElement": "Länk till objektet",
-    "wrapSelectionInFrame": "Omslut urvaled i ram",
-    "removeFrame": "",
-    "toggleWrap": "",
+    "wrapSelectionInFrame": "Omslut urvalet i ram",
+    "removeFrame": "Ta bort ram",
+    "toggleWrap": "Omslut markeringen i en ram eller ta bort ramen",
     "tab": "Flik",
     "shapeSwitch": "Byt form",
     "preferences": "Inställningar",
     "preferences_toolLock": "Verktygslås",
     "boxSelectionMode": "Välj på",
-    "boxSelectionContain": "Slå in",
+    "boxSelectionContain": "Omslutande",
     "boxSelectionOverlap": "Överlappande",
     "arrowBinding": "Pilbindning",
     "midpointSnapping": "Fäst mot mittpunkter",
-    "showHints": "",
+    "showHints": "Tips i verktygsfältet",
     "inputDevice": "Inmatningsenhet",
     "inputDeviceTrackpad": "Styrplatta",
     "inputDeviceMouse": "Mus"
@@ -250,7 +256,7 @@
     "zoomIn": "Zooma in",
     "zoomOut": "Zooma ut",
     "resetZoom": "Återställ zoom",
-    "zoomToFit": "",
+    "zoomToFit": "Anpassa till vyn",
     "menu": "Meny",
     "done": "Klart",
     "edit": "Redigera",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Kan inte exportera tom canvas.",
     "couldNotCopyToClipboard": "Kunde inte kopiera till urklipp.",
     "decryptFailed": "Kunde inte avkryptera data.",
+    "collabNewerVersion": "En medarbetare använder en nyare version av Excalidraw. Ladda om sidan för att fortsätta samarbeta.",
     "uploadedSecurly": "Uppladdning har säkrats med kryptering från ände till ände. vilket innebär att Excalidraw server och tredje part inte kan läsa innehållet.",
     "loadSceneOverridePrompt": "Laddning av extern skiss kommer att ersätta ditt befintliga innehåll. Vill du fortsätta?",
     "collabStopOverridePrompt": "Att stoppa sessionen kommer att skriva över din föregående, lokalt lagrade skiss. Är du säker?\n\n(Om du vill behålla din lokala skiss, stäng bara webbläsarfliken istället.)",
     "errorAddingToLibrary": "Kunde inte lägga till objekt i biblioteket",
     "errorRemovingFromLibrary": "Kunde inte ta bort objekt från biblioteket",
     "confirmAddLibrary": "Detta kommer att lägga till {{numShapes}} form(er) till ditt bibliotek. Är du säker?",
-    "imageDoesNotContainScene": "Den här bilden verkar inte innehålla någon skissdata. Har du aktiverat inbäddning av skiss under export?",
+    "imageDoesNotContainScene": "Den här bilden verkar inte innehålla någon ritningsdata. Var \"Inkludera ritningsdata\" aktiverat när den exporterades?",
     "cannotRestoreFromImage": "Skiss kunde inte återställas från denna bildfil",
     "invalidSceneUrl": "Det gick inte att importera skiss från den angivna webbadressen. Antingen har den fel format, eller så innehåller den ingen giltig Excalidraw JSON data.",
     "resetLibrary": "Detta kommer att rensa ditt bibliotek. Är du säker?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Kunde inte hämta bilden.",
     "cannotResolveCollabServer": "Det gick inte att ansluta till samarbets-servern. Ladda om sidan och försök igen.",
     "importLibraryError": "Kunde inte ladda bibliotek",
+    "saveFileError": "Kunde inte spara filen. Försök igen.",
+    "exportFileChanged": "PNG-filen exporterades inte eftersom filen har nyare ändringar.",
     "saveLibraryError": "Det gick inte att spara biblioteket till lagring. Spara biblioteket till en fil lokalt för att se till att du inte förlorar ändringar.",
     "collabSaveFailed": "Det gick inte att spara i backend-databasen. Om problemen kvarstår bör du spara filen lokalt för att se till att du inte förlorar ditt arbete.",
     "collabSaveFailed_sizeExceeded": "Det gick inte att spara till backend-databasen, whiteboarden verkar vara för stor. Du bör spara filen lokalt för att du inte ska förlora ditt arbete.",
@@ -348,7 +357,7 @@
     "stickynote": "Fästis",
     "embeddable": "Bädda in (web)",
     "laser": "Laserpekare",
-    "autoshape": "Rita utefter form",
+    "autoshape": "Rita till form",
     "bucketfill": "Färglägg",
     "hand": "Hand (panoreringsverktyg)",
     "extraTools": "Fler verktyg",
@@ -394,7 +403,7 @@
     "autoshape": "Rita rektanglar, cirklar, diamanter, linjer och pilar",
     "text_selected": "Dubbelklicka eller tryck {{shortcut}} för att redigera text",
     "text_editing": "Tryck på {{shortcut_1}} eller {{shortcut_2}} för att slutföra redigeringen",
-    "toggleTextAutoResize": "",
+    "toggleTextAutoResize": "{{shortcut}} för att växla automatisk skalning av text",
     "linearElementMulti": "Klicka på sista punkten eller tryck på {{shortcut_1}} eller {{shortcut_2}} för att avsluta",
     "lockAngle": "Du kan begränsa vinkeln genom att hålla {{shortcut}}",
     "resize": "Du kan behålla proportioner genom att hålla {{shortcut_1}} medan du ändrar storlek,\nhåller du {{shortcut_2}} ändras storlek relativt mitten",
@@ -410,7 +419,7 @@
     "bindTextToElement": "{{shortcut}} för att lägga till text",
     "createFlowchart": "{{shortcut}} för att skapa ett flödesschema",
     "deepBoxSelect": "Håll {{shortcut}} för att djupvälja, och för att förhindra att dra",
-    "cycleSelection": "",
+    "cycleSelection": "{{shortcut}}-klicka för att växla mellan överlappande element, eller dra för att duplicera",
     "eraserRevert": "Håll {{shortcut}} för att återställa de element som är markerade för borttagning",
     "firefox_clipboard_write": "Denna funktion kan sannolikt aktiveras genom att ställa in \"dom.events.asyncClipboard.clipboardItem\" flaggan till \"true\". För att ändra webbläsarens flaggor i Firefox, besök \"about:config\" sidan.",
     "disableSnapping": "Håll {{shortcut}} för att inaktivera fästning",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Kan inte visa förhandsgranskning",
+    "pngTooLarge": "PNG-filen är för stor för att exporteras. Prova en mindre markering, en lägre skala eller SVG.",
     "canvasTooBig": "Canvasen kan vara för stor.",
     "canvasTooBigTip": "Tips: prova att flytta de mest avlägsna elementen lite närmare varandra."
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Ta bort markerade objekt från biblioteket"
   },
   "imageExportDialog": {
-    "header": "Exportera bild",
+    "pngExported": "PNG exporterad",
+    "cancelPng": "Avbryt PNG-export",
+    "cancelPngSave": "Avbryt sparande av PNG",
+    "finishingPng": "Slutför PNG-export",
+    "backgroundExport": "Kör i bakgrunden",
+    "stopPng": {
+      "title": "Stoppa PNG-exporten?",
+      "message": "Den nya PNG-filen är inte klar. Om du ersätter {{fileName}} är det gamla innehållet redan borta.",
+      "keep": "Fortsätt exportera",
+      "stop": "Stoppa exporten"
+    },
+    "savePng": "Spara PNG",
+    "largeClipboard": {
+      "title": "Den här bilden är för stor för urklipp",
+      "message": "Stora bilder kan använda mycket minne och kanske inte går att klistra in. Excalidraw begränsar kopior till urklipp till {{limit}} megapixel.",
+      "saveHint": "Kopiera en mindre bild eller spara en PNG för full upplösning.",
+      "copy": "Kopiera i {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Exportera en mycket stor PNG?",
+      "overLimit": "PNG-filen överskrider storleksgränsen",
+      "message": "Det kan ta en stund att exportera så här många pixlar. Vissa appar kan ha problem med att öppna bilden. Om storleken verkar oväntad kan du kontrollera om det finns element långt bort.",
+      "reduce": "Du kan exportera ritningen i 1× i stället. Din vanliga skala förblir densamma.",
+      "atOne": "Exportera i 1× ({{width}} × {{height}})",
+      "proceed": "Exportera ändå"
+    },
+    "header": "Exportera",
     "label": {
       "withBackground": "Bakgrund",
+      "scaleMatchesDisplay": "{{scale}}× matchar den här skärmen",
+      "fileType": "Filtyp",
       "onlySelected": "Endast markerade",
       "darkMode": "Mörkt läge",
-      "embedScene": "Bädda in skiss",
+      "embedScene": "Inkludera ritningsdata",
       "scale": "Skala",
       "padding": "Utfyllnad"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportera till PNG",
       "exportToSvg": "Exportera till SVG",
-      "copyPngToClipboard": "Kopiera PNG till urklipp"
+      "copyPngToClipboard": "Kopiera PNG till urklipp",
+      "copySvgToClipboard": "Kopiera SVG till urklipp"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Kopiera till urklipp"
+      "download": "Ladda ner {{type}}"
+    },
+    "hint": {
+      "embedScene": "Importera filen senare för att redigera ritningen"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Vinkel",
+    "arcSweep": "Bågvinkel",
+    "arcStart": "Start",
+    "arcShowInDegrees": "{{property}} (klicka för grader)",
+    "arcShowInPercent": "{{property}} (klicka för procent)",
     "shapes": "Former",
     "height": "Höjd",
     "scene": "Skiss",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Sparad till {filename}",
     "canvas": "arbetsyta",
     "selection": "markering",
-    "pasteAsSingleElement": "Använd {{shortcut}} för att klistra in som ett enda element,\neller klistra in i en befintlig textredigerare",
+    "pastedAsSingleText": "Inklistrat som ett enda textelement.",
+    "splitIntoTextElements": "Dela upp i separata textelement",
+    "pastedAsTextElements": "Inklistrat som separata textelement.",
+    "pasteAsSingleText": "Klistra in som ett enda textelement",
     "unableToEmbed": "Att bädda in denna webbadress är för närvarande inte tillåtet. Skapa en problemrapport på GitHub för att begära att webbadressen vitlistas.",
     "unrecognizedLinkFormat": "Länken du bäddade in matchar inte det förväntade formatet. Försök klistra in 'embed'-strängen som tillhandahålls av källwebbplatsen",
     "elementLinkCopied": "Länk har kopierats till urklipp"
@@ -669,26 +716,26 @@
     }
   },
   "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
+    "replace": "Släpp för att ersätta innehållet",
+    "add": "Släpp för att lägga till på canvasen",
+    "importLibrary": "Släpp för att importera biblioteket",
+    "replaceHint": "Håll ned <shift>Skift</shift> för att behålla befintligt innehåll",
+    "keepHint": "Ditt befintliga innehåll behålls",
+    "libraryHint": "Biblioteksfiler läggs till i biblioteket",
+    "replacedToast": "Innehållet ersattes. {{shortcut}} för att ångra"
   },
   "mermaid": {
     "title": "Mermaid till Excalidraw",
     "button": "Infoga",
-    "description": "",
+    "description": "<flowchartLink>Flödesscheman</flowchartLink>, <sequenceLink>sekvensdiagram</sequenceLink>, <classLink>klassdiagram</classLink>, <stateLink>tillståndsdiagram</stateLink>, <erdLink>entitetsrelationsdiagram</erdLink>, <ganttLink>Gantt-scheman</ganttLink>, <quadrantLink>kvadrantdiagram</quadrantLink> och <timelineLink>tidslinjer</timelineLink> konverteras till Excalidraw-element. Andra typer infogas som en bild.",
     "syntax": "Mermaid-syntax",
     "preview": "Förhandsgranska",
     "label": "Mermaid",
-    "inputPlaceholder": "",
+    "inputPlaceholder": "Skriv Mermaid-diagrammets definition här...",
     "autoFixAvailable": "Auto-fix är tillgängligt",
-    "loadError": "",
-    "loadErrorReload": "",
-    "reload": ""
+    "loadError": "Kunde inte ladda Mermaid. Kontrollera din internetanslutning och försök igen.",
+    "loadErrorReload": "Kunde inte ladda Mermaid. Ladda om sidan för att försöka igen.",
+    "reload": "Ladda om"
   },
   "ttd": {
     "error": "Fel!"
@@ -744,9 +791,19 @@
       "old": "gammal"
     },
     "sceneFonts": "I den här scenen",
+    "favoriteFonts": "Favoriter",
     "availableFonts": "Tillgängliga typsnitt",
+    "loadMore": "Bläddra bland fler typsnitt",
+    "loadingMore": "Laddar…",
+    "searchForMore": "Använd sökningen för att hitta fler",
+    "addToFavorites": "Dra till favoriter",
+    "removeFromFavorites": "Ta bort favorit",
+    "searchResults": "Sökresultat",
+    "moreResults": "+{{count}} till, fortsätt skriva för att begränsa",
+    "didYouMean": "Menade du…",
     "empty": "Inga typsnitt hittades",
-    "topPicksTip": "Tips: dra ett typsnitt till dina favoriter för att fästa det",
+    "searching": "Söker…",
+    "topPicksTip": "Dra ett typsnitt för att fästa det",
     "resetTopPicks": "Återställ standardfavoriter"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "Mellanslag",
     "delete": "Delete",
     "mmb": "Scroll-hjul"
-  },
-  "promoBanner": {
-    "presentations": "Presentera",
-    "mcp": "Rita med AI",
-    "comments": "Kommentera",
-    "teams": "Arbeta i team",
-    "voiceChat": "Röstsamtal",
-    "withExcalidrawPlus": "med Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "för människa & AI"
   }
 }

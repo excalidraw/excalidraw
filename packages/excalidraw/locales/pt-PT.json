@@ -1,8 +1,10 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
+    "signUp": "Registar",
+    "signIn": "Iniciar sessão",
+    "upgrade": "Atualizar",
+    "tryExcalidrawPlus": "Teste o Excalidraw+",
+    "plusFreeTrial": "14 dias grátis",
     "paste": "Colar",
     "pasteAsPlaintext": "Colar como texto simples",
     "pasteCharts": "Colar gráficos",
@@ -21,14 +23,14 @@
     "copySource": "Copiar origem para área de transferência",
     "convertToCode": "Converter para código",
     "bringForward": "Subir para a frente de tudo",
-    "sendToBack": "Baixar",
-    "bringToFront": "Subir",
-    "sendBackward": "Baixar para trás de tudo",
+    "sendToBack": "Baixar para trás de tudo",
+    "bringToFront": "Trazer para primeiro plano",
+    "sendBackward": "Baixar",
     "delete": "Apagar",
     "copyStyles": "Copiar estilos",
     "pasteStyles": "Colar estilos",
     "stroke": "Contorno",
-    "textColor": "",
+    "textColor": "Cor do texto",
     "changeStroke": "Alterar cor do traço",
     "background": "Fundo",
     "changeBackground": "Alterar cor do fundo",
@@ -39,9 +41,9 @@
     "strokeStyle_dashed": "Tracejado",
     "strokeStyle_dotted": "Pontilhado",
     "sloppiness": "Precisão do traço",
-    "pressure": "",
-    "pressure_constant": "",
-    "pressure_variable": "",
+    "pressure": "Pressão",
+    "pressure_constant": "Constante",
+    "pressure_variable": "Variável",
     "opacity": "Opacidade",
     "textAlign": "Alinhamento do texto",
     "edges": "Arestas",
@@ -113,16 +115,18 @@
     "group": "Agrupar seleção",
     "ungroup": "Desagrupar seleção",
     "collaborators": "Colaboradores",
-    "you": "",
+    "you": "Você",
     "toggleGrid": "Ativar/desativar grelha",
-    "minimap": "",
-    "zoom": "",
+    "minimap": "Minimapa",
+    "zoom": "Zoom",
     "addToLibrary": "Adicionar à biblioteca",
+    "addSelectionToLibrary": "Adicionar seleção à biblioteca",
     "removeFromLibrary": "Remover da biblioteca",
     "libraryLoadingMessage": "A carregar a biblioteca…",
     "libraries": "Procurar bibliotecas",
     "loadingScene": "A carregar a cena…",
     "loadScene": "Carregar cena de um ficheiro",
+    "arrange": "Organizar",
     "align": "Alinhamento",
     "alignTop": "Alinhar ao topo",
     "alignBottom": "Alinhar ao fundo",
@@ -166,6 +170,7 @@
       "breakPolygon": "Separar polígono",
       "convertToPolygon": "Converter em polígono"
     },
+    "convertToPieSlice": "Converter em fatia circular",
     "elementLock": {
       "lock": "Bloquear",
       "unlock": "Desbloquear",
@@ -184,29 +189,30 @@
     "zoomToFitViewport": "Aproximar para enquadrar no cisualizador",
     "zoomToFitSelection": "Aproximar para enquadrar a seleção",
     "zoomToFit": "Aproximar para enquadrar todos os elementos",
+    "zoomToFitEnlarge": "Aproximar para enquadrar todos os elementos (ampliar)",
     "installPWA": "Instalar Excalidraw localmente (PWA)",
     "autoResize": "Ativar redimensionamento automático do texto",
-    "toggleAutoResize": "",
+    "toggleAutoResize": "Alternar redimensionamento automático do texto",
     "imageCropping": "Corte de imagem",
     "unCroppedDimension": "Dimensão sem corte",
     "copyElementLink": "Copiar hiperligação para o objeto",
     "linkToElement": "Hiperligação para o objeto",
     "wrapSelectionInFrame": "Ajustar seleção no quadro",
-    "removeFrame": "",
-    "toggleWrap": "",
+    "removeFrame": "Remover moldura",
+    "toggleWrap": "Envolver ou desenvolver a seleção",
     "tab": "Tab",
     "shapeSwitch": "Trocar forma",
     "preferences": "Preferências",
     "preferences_toolLock": "Bloqueio de ferramenta",
-    "boxSelectionMode": "",
-    "boxSelectionContain": "",
-    "boxSelectionOverlap": "",
+    "boxSelectionMode": "Selecionar ao",
+    "boxSelectionContain": "Envolver",
+    "boxSelectionOverlap": "Sobrepor",
     "arrowBinding": "Ligar automaticamente as setas",
     "midpointSnapping": "Ligar automaticamente aos pontos médios",
-    "showHints": "",
-    "inputDevice": "",
-    "inputDeviceTrackpad": "",
-    "inputDeviceMouse": ""
+    "showHints": "Dicas da barra de ferramentas",
+    "inputDevice": "Dispositivo",
+    "inputDeviceTrackpad": "Trackpad",
+    "inputDeviceMouse": "Rato"
   },
   "elementLink": {
     "title": "Hiperligação para o objeto",
@@ -250,14 +256,14 @@
     "zoomIn": "Aproximar",
     "zoomOut": "Afastar",
     "resetZoom": "Repor ampliação",
-    "zoomToFit": "",
+    "zoomToFit": "Ajustar à vista",
     "menu": "Menu",
     "done": "Concluído",
     "edit": "Editar",
     "undo": "Desfazer",
     "redo": "Refazer",
     "resetLibrary": "Repor a biblioteca",
-    "reset": "",
+    "reset": "Repor",
     "createNewRoom": "Criar nova sala",
     "fullScreen": "Ecrã inteiro",
     "darkMode": "Modo escuro",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Não é possível exportar uma área de desenho vazia.",
     "couldNotCopyToClipboard": "Não foi possível copiar para a área de transferência.",
     "decryptFailed": "Não foi possível desencriptar os dados.",
+    "collabNewerVersion": "Um colaborador está a usar uma versão mais recente do Excalidraw. Recarregue a página para continuar a colaborar.",
     "uploadedSecurly": "O envio foi protegido com encriptação de ponta a ponta, o que significa que o servidor do Excalidraw e terceiros não podem ler o conteúdo.",
     "loadSceneOverridePrompt": "Se carregar um desenho externo substituirá o conteúdo existente. Quer continuar?",
     "collabStopOverridePrompt": "Ao interromper a sessão irá substituir o último desenho guardado. Tem a certeza?\n\n(Caso queira manter o último desenho, simplesmente feche a janela do navegador.)",
     "errorAddingToLibrary": "Não foi possível adicionar o item à biblioteca",
     "errorRemovingFromLibrary": "Não foi possível remover o item da biblioteca",
     "confirmAddLibrary": "Isto irá adicionar {{numShapes}} forma(s) à sua biblioteca. Tem a certeza?",
-    "imageDoesNotContainScene": "Esta imagem parece não conter dados de cenas. Ativou a incorporação da cena durante a exportação?",
+    "imageDoesNotContainScene": "Esta imagem parece não conter dados do desenho. A opção \"Incluir dados do desenho\" estava ativada quando foi exportada?",
     "cannotRestoreFromImage": "Não foi possível restaurar a cena deste ficheiro de imagem",
     "invalidSceneUrl": "Não foi possível importar a cena a partir do URL fornecido. Ou está mal formado ou não contém dados JSON do Excalidraw válidos.",
     "resetLibrary": "Isto irá limpar a sua biblioteca. Tem a certeza?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Falha ao processar a imagem.",
     "cannotResolveCollabServer": "Não foi possível fazer a ligação ao servidor colaborativo. Por favor volte a carregar a página e tente novamente.",
     "importLibraryError": "Não foi possível carregar a biblioteca",
+    "saveFileError": "Não foi possível guardar o ficheiro. Tente novamente.",
+    "exportFileChanged": "O PNG não foi exportado porque o ficheiro tem alterações mais recentes.",
     "saveLibraryError": "Não foi possível guardar a biblioteca no armazenamento. Guarde a sua biblioteca num ficheiro local para garantir que não perde as alterações.",
     "collabSaveFailed": "Não foi possível guardar na base de dados de backend. Se os problemas persistirem, guarde o ficheiro localmente para garantir que não perde o seu trabalho.",
     "collabSaveFailed_sizeExceeded": "Não foi possível guardar na base de dados de backend, parece que a a área de desenho é muito grande. Deve guardar o ficheiro localmente para garantir que não perde o seu trabalho.",
@@ -345,19 +354,19 @@
     "eraser": "Borracha",
     "frame": "Ferramenta de moldura",
     "magicframe": "Esquema para código",
-    "stickynote": "",
+    "stickynote": "Nota adesiva",
     "embeddable": "Incorporar web",
     "laser": "Ponteiro laser",
-    "autoshape": "",
-    "bucketfill": "",
+    "autoshape": "Desenho para forma",
+    "bucketfill": "Balde de tinta",
     "hand": "Mão (ferramenta de deslocar vista)",
     "extraTools": "Mais ferramentas",
     "mermaidToExcalidraw": "Mermaid para Excalidraw",
     "convertElementType": "Alternar tipo de forma"
   },
   "bucketfill": {
-    "noRegion": "",
-    "tooComplex": ""
+    "noRegion": "Não foi possível encontrar aqui uma região fechada para preencher.",
+    "tooComplex": "Esta região é demasiado complexa para ser preenchida."
   },
   "element": {
     "rectangle": "Retângulo",
@@ -371,7 +380,7 @@
     "group": "Grupo",
     "frame": "Frame",
     "magicframe": "Wireframe para código",
-    "stickynote": "",
+    "stickynote": "Nota adesiva",
     "embeddable": "Web Embed",
     "selection": "Seleção",
     "iframe": "IFrame"
@@ -390,18 +399,18 @@
     "freeDraw": "Clique e arraste, largue quando terminar",
     "text": "Dica: também pode adicionar texto clicando duas vezes em qualquer lugar com a ferramenta de seleção",
     "embeddable": "Clique e arraste para criar uma incorporação do site",
-    "stickynote": "",
-    "autoshape": "",
+    "stickynote": "Clique para colocar uma nota ou arraste para definir o tamanho",
+    "autoshape": "Desenhe retângulos, círculos, losangos, linhas e setas",
     "text_selected": "Clique duas vezes ou pressione a tecla {{shortcut}} para editar o texto",
     "text_editing": "Pressione {{shortcut_1}} ou {{shortcut_2}} para terminar a edição",
-    "toggleTextAutoResize": "",
+    "toggleTextAutoResize": "{{shortcut}} para alternar o redimensionamento automático do texto",
     "linearElementMulti": "Clique no último ponto ou pressione {{shortcut_1}} ou {{shortcut_2}} para concluir",
     "lockAngle": "Pode restringir o ângulo ao pressionar {{shortcut}}",
     "resize": "Pode restringir as proporções pressionando {{shortcut_1}} enquanto redimensiona,\npressione {{shortcut_2}} para redimensionar a partir do centro",
-    "resizeImage": "Pode redimensionar livremente pressionando {{shortcut_1}},\npressione {{shortcut_2}}  a tecla ALT para redimensionar do centro",
-    "resizeStickyNote": "",
+    "resizeImage": "Pode redimensionar livremente pressionando {{shortcut_1}},\npressione {{shortcut_2}} a tecla ALT para redimensionar do centro",
+    "resizeStickyNote": "mantenha {{shortcut_1}} para redimensionar livremente, {{shortcut_2}} para redimensionar a partir do centro",
     "rotate": "Pode restringir os ângulos pressionando {{shortcut}} enquanto roda",
-    "toggleArrowhead": "",
+    "toggleArrowhead": "Clique duas vezes para alternar a ponta da seta",
     "lineEditor_info": "Clique duas vezes enquanto pressiona {{shortcut_1}} ou pressione {{shortcut_2}} para editar pontos",
     "lineEditor_line_info": "Clique duas vezes ou prima {{shortcut}} para editar os pontos",
     "lineEditor_pointSelected": "Prima {{shortcut_1}} para remover o(s) ponto(s),\n{{shortcut_2}} para duplicar ou arraste para mover",
@@ -410,7 +419,7 @@
     "bindTextToElement": "{{shortcut}} para adicionar texto",
     "createFlowchart": "{{shortcut}} para criar um fluxograma",
     "deepBoxSelect": "Pressione {{shortcut}} para efetuar uma seleção profunda e para impedir o arraste",
-    "cycleSelection": "",
+    "cycleSelection": "Clique com {{shortcut}} para percorrer os elementos sobrepostos ou arraste para duplicar",
     "eraserRevert": "Pressione {{shortcut}} para reverter os elementos marcados para eliminação",
     "firefox_clipboard_write": "Esta função pode provavelmente ser ativada definindo a opção \"dom.events.asyncClipboard.clipboardItem\" como \"true\". Para alterar os sinalizadores do navegador no Firefox, visite a página \"about:config\".",
     "disableSnapping": "Pressione {{shortcut}} para desativar a atração",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Não é possível mostrar uma pré-visualização",
+    "pngTooLarge": "Este PNG é demasiado grande para ser exportado. Tente uma seleção mais pequena, uma escala menor ou SVG.",
     "canvasTooBig": "A área de desenho pode ser muito grande.",
     "canvasTooBigTip": "Dica: tente aproximar um pouco os elementos mais distantes."
   },
@@ -436,7 +446,7 @@
   "roomDialog": {
     "desc_intro": "Convide pessoas para colaborar no seu desenho.",
     "desc_privacy": "Não se preocupe, a sessão é encriptada e totalmente privada. Nem mesmo o nosso servidor pode ver o que está a desenhar.",
-    "button_startSession": "Iniciar sessão",
+    "button_startSession": "Começar sessão",
     "button_stopSession": "Parar sessão",
     "desc_inProgressIntro": "A sessão de colaboração ao vivo está agora a decorrer.",
     "desc_shareLink": "Partilhe esta hiperligação com qualquer pessoa com quem queira colaborar:",
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "Remover os itens selecionados da biblioteca"
   },
   "imageExportDialog": {
-    "header": "Exportar imagem",
+    "pngExported": "PNG exportado",
+    "cancelPng": "Cancelar exportação do PNG",
+    "cancelPngSave": "Cancelar gravação do PNG",
+    "finishingPng": "A concluir a exportação do PNG",
+    "backgroundExport": "Executar em segundo plano",
+    "stopPng": {
+      "title": "Parar a exportação do PNG?",
+      "message": "O novo PNG ainda não está concluído. Se estiver a substituir {{fileName}}, o conteúdo antigo já se perdeu.",
+      "keep": "Continuar a exportar",
+      "stop": "Parar exportação"
+    },
+    "savePng": "Guardar PNG",
+    "largeClipboard": {
+      "title": "Esta imagem é demasiado grande para a área de transferência",
+      "message": "As imagens grandes podem usar muita memória e falhar ao colar. O Excalidraw limita as cópias para a área de transferência a {{limit}} megapíxeis.",
+      "saveHint": "Copie uma imagem mais pequena ou guarde um PNG para obter a resolução máxima.",
+      "copy": "Copiar em {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Exportar um PNG muito grande?",
+      "overLimit": "Este PNG excede o limite de tamanho",
+      "message": "Exportar tantos píxeis pode demorar algum tempo. Algumas aplicações podem ter dificuldade em abrir a imagem. Se o tamanho parecer inesperado, verifique se existem elementos distantes.",
+      "reduce": "Em alternativa, pode exportar este desenho em 1×. A sua escala habitual não será alterada.",
+      "atOne": "Exportar em 1× ({{width}} × {{height}})",
+      "proceed": "Exportar mesmo assim"
+    },
+    "header": "Exportar",
     "label": {
       "withBackground": "Fundo",
+      "scaleMatchesDisplay": "{{scale}}× corresponde a este ecrã",
+      "fileType": "Tipo de ficheiro",
       "onlySelected": "Apenas o selecionado",
       "darkMode": "Modo escuro",
-      "embedScene": "Cena incorporada",
+      "embedScene": "Incluir dados do desenho",
       "scale": "Redimensionar",
       "padding": "Espaçamento"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Exportar em PNG",
       "exportToSvg": "Exportar em SVG",
-      "copyPngToClipboard": "Copiar PNG para área de transferência"
+      "copyPngToClipboard": "Copiar PNG para área de transferência",
+      "copySvgToClipboard": "Copiar SVG para área de transferência"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Copiar para a área de transferência"
+      "download": "Transferir {{type}}"
+    },
+    "hint": {
+      "embedScene": "Importe o ficheiro mais tarde para editar o desenho"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Ângulo",
+    "arcSweep": "Abertura",
+    "arcStart": "Início",
+    "arcShowInDegrees": "{{property}} (clique para ver em graus)",
+    "arcShowInPercent": "{{property}} (clique para ver em percentagem)",
     "shapes": "Formas",
     "height": "Altura",
     "scene": "Cena",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Guardado como {filename}",
     "canvas": "área de desenho",
     "selection": "seleção",
-    "pasteAsSingleElement": "Usar {{shortcut}} para colar como um único elemento,\nou colar num editor de texto existente",
+    "pastedAsSingleText": "Colado como um único elemento de texto.",
+    "splitIntoTextElements": "Dividir em elementos de texto separados",
+    "pastedAsTextElements": "Colado como elementos de texto separados.",
+    "pasteAsSingleText": "Colar como um único elemento de texto",
     "unableToEmbed": "A incorporação deste URL não é atualmente permitida. Reporte o problema no GitHub para solicitar a inclusão do URL na lista branca para deixar de o bloquear",
     "unrecognizedLinkFormat": "A ligação que incorporou não corresponde ao formato esperado. Tente colar a cadeia de caracteres 'incorporada' fornecida pelo sítio de origem",
     "elementLinkCopied": "Hiperligação copiada para a área de transferência"
@@ -632,10 +679,10 @@
     "shades": "Tons",
     "hexCode": "Código hex",
     "noShades": "Sem tons disponíveis para esta cor",
-    "invalidColor": "",
-    "invalidHexLength": "",
-    "topPicksTip": "",
-    "resetTopPicks": ""
+    "invalidColor": "Não é uma cor válida",
+    "invalidHexLength": "O código hex deve ter 3, 4, 6 ou 8 caracteres",
+    "topPicksTip": "Dica: arraste qualquer cor para as suas favoritas para a fixar",
+    "resetTopPicks": "Repor as cores favoritas predefinidas"
   },
   "overwriteConfirm": {
     "action": {
@@ -669,26 +716,26 @@
     }
   },
   "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
+    "replace": "Largue para substituir o conteúdo",
+    "add": "Largue para adicionar à área de desenho",
+    "importLibrary": "Largue para importar a biblioteca",
+    "replaceHint": "Mantenha <shift>Shift</shift> premido para manter o conteúdo existente",
+    "keepHint": "O conteúdo existente será mantido",
+    "libraryHint": "Os ficheiros de biblioteca serão acrescentados",
+    "replacedToast": "Conteúdo substituído. {{shortcut}} para desfazer"
   },
   "mermaid": {
     "title": "Mermaid para Excalidraw",
     "button": "Inserir",
-    "description": "",
+    "description": "<flowchartLink>Fluxogramas</flowchartLink>, diagramas de <sequenceLink>sequência</sequenceLink>, <classLink>classes</classLink>, <stateLink>estados</stateLink> e <erdLink>entidade-relacionamento</erdLink>, <ganttLink>gráficos de Gantt</ganttLink>, <quadrantLink>gráficos de quadrantes</quadrantLink> e <timelineLink>cronologias</timelineLink> são convertidos em elementos do Excalidraw. Os outros tipos são inseridos como imagem.",
     "syntax": "Sintaxe Mermaid",
     "preview": "Pré-visualizar",
     "label": "Mermaid",
-    "inputPlaceholder": "",
+    "inputPlaceholder": "Escreva aqui a definição do diagrama Mermaid...",
     "autoFixAvailable": "Está disponível uma correção automática",
-    "loadError": "",
-    "loadErrorReload": "",
-    "reload": ""
+    "loadError": "Não foi possível carregar o Mermaid. Verifique a sua ligação à Internet e tente novamente.",
+    "loadErrorReload": "Não foi possível carregar o Mermaid. Recarregue a página para tentar novamente.",
+    "reload": "Recarregar"
   },
   "ttd": {
     "error": "Erro!"
@@ -713,7 +760,7 @@
     "placeholder": {
       "title": "Vamos desenhar o seu diagrama",
       "description": "Descreva o diagrama que pretende criar e nós tentaremos gerá-lo.",
-      "hint": ""
+      "hint": "De momento, conhecemos fluxogramas e diagramas de sequência, de classes, de estados e de entidade-relacionamento."
     },
     "preview": "Pré-visualização",
     "insert": "Inserir",
@@ -744,10 +791,20 @@
       "old": "antigo"
     },
     "sceneFonts": "Nesta cena",
+    "favoriteFonts": "Favoritas",
     "availableFonts": "Fontes disponíveis",
+    "loadMore": "Ver mais fontes",
+    "loadingMore": "A carregar…",
+    "searchForMore": "Use a pesquisa para encontrar mais",
+    "addToFavorites": "Arraste para as favoritas",
+    "removeFromFavorites": "Remover das favoritas",
+    "searchResults": "Resultados da pesquisa",
+    "moreResults": "+{{count}} fontes, continue a escrever para refinar",
+    "didYouMean": "Será que quis dizer…",
     "empty": "Nenhuma fonte encontrada",
-    "topPicksTip": "",
-    "resetTopPicks": ""
+    "searching": "A pesquisar…",
+    "topPicksTip": "Arraste uma fonte para a fixar",
+    "resetTopPicks": "Repor as fontes favoritas predefinidas"
   },
   "userList": {
     "empty": "Nenhum utilizador encontrado",
@@ -785,16 +842,5 @@
     "spacebar": "Espaço",
     "delete": "Delete",
     "mmb": "Rodinha do rato"
-  },
-  "promoBanner": {
-    "presentations": "Apresentações",
-    "mcp": "Desenhe com IA",
-    "comments": "Comentários",
-    "teams": "Em equipa",
-    "voiceChat": "Chat de voz",
-    "withExcalidrawPlus": "com Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "para pessoas e IA"
   }
 }

@@ -3,6 +3,8 @@
     "signUp": "新規登録",
     "signIn": "ログイン",
     "upgrade": "アップグレード",
+    "tryExcalidrawPlus": "Excalidraw+ を試す",
+    "plusFreeTrial": "14日間無料",
     "paste": "貼り付け",
     "pasteAsPlaintext": "書式なしテキストとして貼り付け",
     "pasteCharts": "チャートの貼り付け",
@@ -118,11 +120,13 @@
     "minimap": "ミニマップ",
     "zoom": "ズーム",
     "addToLibrary": "ライブラリに追加",
+    "addSelectionToLibrary": "選択範囲をライブラリに追加",
     "removeFromLibrary": "ライブラリから削除",
     "libraryLoadingMessage": "ライブラリを読み込み中…",
     "libraries": "ライブラリを参照する",
     "loadingScene": "シーンを読み込み中…",
     "loadScene": "ファイルからシーンを開く",
+    "arrange": "配置と重ね順",
     "align": "配置",
     "alignTop": "上揃え",
     "alignBottom": "下揃え",
@@ -166,6 +170,7 @@
       "breakPolygon": "ポリゴンを分割",
       "convertToPolygon": "ポリゴンに変換"
     },
+    "convertToPieSlice": "扇形に変換",
     "elementLock": {
       "lock": "ロック",
       "unlock": "ロック解除",
@@ -184,6 +189,7 @@
     "zoomToFitViewport": "表示範囲に合わせてズーム",
     "zoomToFitSelection": "選択範囲に合わせてズーム",
     "zoomToFit": "すべての要素が収まるようにズーム",
+    "zoomToFitEnlarge": "すべての要素が収まるようにズーム（拡大）",
     "installPWA": "Excalidrawをローカルにインストール(PWA)",
     "autoResize": "テキストの自動サイズ変更を有効化",
     "toggleAutoResize": "テキストの自動サイズ変更を切り替え",
@@ -198,7 +204,7 @@
     "shapeSwitch": "図形形状を変更",
     "preferences": "環境設定",
     "preferences_toolLock": "ツールの固定",
-    "boxSelectionMode": "範囲選択の条件",
+    "boxSelectionMode": "範囲選択条件",
     "boxSelectionContain": "全体を囲む",
     "boxSelectionOverlap": "一部重なる",
     "arrowBinding": "矢印の結合",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "空のキャンバスはエクスポートできません。",
     "couldNotCopyToClipboard": "クリップボードにコピーできませんでした。",
     "decryptFailed": "データを復号できませんでした。",
+    "collabNewerVersion": "共同編集者が新しいバージョンの Excalidraw を使用しています。共同編集を続けるにはページを再読み込みしてください。",
     "uploadedSecurly": "データのアップロードはエンドツーエンド暗号化によって保護されています。Excalidrawサーバーと第三者はデータの内容を見ることができません。",
     "loadSceneOverridePrompt": "外部の描画データを読み込むと、既存の描画内容が置き換わります。続行しますか？",
     "collabStopOverridePrompt": "セッションを停止すると、ローカルに保存されている図が上書きされます。本当によろしいですか？\n\n(ローカルの図を保持したい場合は、セッションを停止せずにブラウザーのタブを閉じてください。)",
     "errorAddingToLibrary": "アイテムをライブラリに追加できませんでした",
     "errorRemovingFromLibrary": "ライブラリからアイテムを削除できませんでした",
     "confirmAddLibrary": "{{numShapes}} 個の図形をライブラリに追加します。よろしいですか？",
-    "imageDoesNotContainScene": "この画像にはシーンデータが含まれていないようです。エクスポート時にシーンの埋め込みを有効にしましたか？",
+    "imageDoesNotContainScene": "この画像には描画データが含まれていないようです。エクスポート時に「描画データを含める」はオンになっていましたか？",
     "cannotRestoreFromImage": "このイメージファイルからシーンを復元できませんでした",
     "invalidSceneUrl": "指定された URL からシーンをインポートできませんでした。不正な形式であるか、有効な Excalidraw JSON データが含まれていません。",
     "resetLibrary": "ライブラリを消去します。本当によろしいですか？",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "画像の読み込みに失敗しました。",
     "cannotResolveCollabServer": "コラボレーションサーバに接続できませんでした。ページを再読み込みして、もう一度お試しください。",
     "importLibraryError": "ライブラリを読み込めませんでした。",
+    "saveFileError": "ファイルを保存できませんでした。もう一度お試しください。",
+    "exportFileChanged": "ファイルに新しい変更があるため、PNGはエクスポートされませんでした。",
     "saveLibraryError": "ライブラリをストレージに保存できませんでした。変更を失わないように、ローカルにファイルとして保存してください。",
     "collabSaveFailed": "バックエンドデータベースに保存できませんでした。問題が解決しない場合は、作業を失わないようにローカルにファイルを保存してください。",
     "collabSaveFailed_sizeExceeded": "キャンバスが大きすぎるため、バックエンドデータベースに保存できませんでした。問題が解決しない場合は、作業を失わないようにローカルにファイルを保存してください。",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "プレビューを表示できません",
+    "pngTooLarge": "このPNGは大きすぎるためエクスポートできません。選択範囲を小さくするか、スケールを下げるか、SVGをお試しください。",
     "canvasTooBig": "キャンバスが大きすぎます。",
     "canvasTooBigTip": "ヒント: 最も遠い要素をもう少し近づけてみてください。"
   },
@@ -534,12 +544,40 @@
     "removeItemsFromLib": "選択したアイテムをライブラリから削除"
   },
   "imageExportDialog": {
-    "header": "画像をエクスポート",
+    "pngExported": "PNGをエクスポートしました",
+    "cancelPng": "PNGのエクスポートをキャンセル",
+    "cancelPngSave": "PNGの保存をキャンセル",
+    "finishingPng": "PNGのエクスポートを完了しています",
+    "backgroundExport": "バックグラウンドで実行",
+    "stopPng": {
+      "title": "PNGのエクスポートを中止しますか？",
+      "message": "新しいPNGはまだ完成していません。{{fileName}} を置き換えている場合、元の内容はすでに失われています。",
+      "keep": "エクスポートを続ける",
+      "stop": "エクスポートを中止"
+    },
+    "savePng": "PNGを保存",
+    "largeClipboard": {
+      "title": "この画像はクリップボードには大きすぎます",
+      "message": "大きな画像は多くのメモリを使用し、貼り付けに失敗することがあります。Excalidraw ではクリップボードへのコピーを {{limit}} メガピクセルまでに制限しています。",
+      "saveHint": "小さい画像をコピーするか、フル解像度のPNGを保存してください。",
+      "copy": "{{width}} × {{height}} でコピー"
+    },
+    "largePng": {
+      "title": "非常に大きなPNGをエクスポートしますか？",
+      "overLimit": "このPNGはサイズ制限を超えています",
+      "message": "ピクセル数が多いため、エクスポートに時間がかかることがあります。アプリによっては画像を開けない場合があります。サイズが想定と異なる場合は、離れた場所に要素がないか確認してください。",
+      "reduce": "代わりに1×でエクスポートできます。普段のスケール設定は変わりません。",
+      "atOne": "1×でエクスポート（{{width}} × {{height}}）",
+      "proceed": "このままエクスポート"
+    },
+    "header": "エクスポート",
     "label": {
       "withBackground": "背景",
+      "scaleMatchesDisplay": "{{scale}}× がこの画面と一致します",
+      "fileType": "ファイル形式",
       "onlySelected": "選択した図形のみ",
       "darkMode": "ダークモード",
-      "embedScene": "シーンを埋め込む",
+      "embedScene": "描画データを含める",
       "scale": "スケール",
       "padding": "余白"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "PNG にエクスポート",
       "exportToSvg": "SVG にエクスポート",
-      "copyPngToClipboard": "クリップボードにPNGをコピー"
+      "copyPngToClipboard": "クリップボードにPNGをコピー",
+      "copySvgToClipboard": "クリップボードにSVGをコピー"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "クリップボードにコピー"
+      "download": "{{type}}をダウンロード"
+    },
+    "hint": {
+      "embedScene": "後でファイルを読み込むと描画を編集できます"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "角度",
+    "arcSweep": "弧の角度",
+    "arcStart": "開始位置",
+    "arcShowInDegrees": "{{property}}（クリックで度数表示）",
+    "arcShowInPercent": "{{property}}（クリックでパーセント表示）",
     "shapes": "図形",
     "height": "高さ",
     "scene": "シーン",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "{filename} に保存しました",
     "canvas": "キャンバス",
     "selection": "選択",
-    "pasteAsSingleElement": "{{shortcut}} を使用して単一の要素として貼り付けるか、\n既存のテキストエディタに貼り付け",
+    "pastedAsSingleText": "1つのテキスト要素として貼り付けました。",
+    "splitIntoTextElements": "個別のテキスト要素に分割",
+    "pastedAsTextElements": "個別のテキスト要素として貼り付けました。",
+    "pasteAsSingleText": "1つのテキスト要素として貼り付け",
     "unableToEmbed": "この URL の埋め込みは現在許可されていません。URL のホワイトリストへの追加をリクエストするには、GitHub で Issue を上げてください。",
     "unrecognizedLinkFormat": "埋め込もうとしたリンクは期待するフォーマットと一致しません。埋め込み元のサイトで提供される「embed」の文字列を貼り付けてください。",
     "elementLinkCopied": "リンクをクリップボードにコピーしました"
@@ -744,9 +791,19 @@
       "old": "旧"
     },
     "sceneFonts": "このシーン内",
+    "favoriteFonts": "お気に入り",
     "availableFonts": "利用可能フォント",
+    "loadMore": "他のフォントを見る",
+    "loadingMore": "読み込み中…",
+    "searchForMore": "検索で他のフォントを探す",
+    "addToFavorites": "お気に入りにドラッグ",
+    "removeFromFavorites": "お気に入りから削除",
+    "searchResults": "検索結果",
+    "moreResults": "他 {{count}} 件、入力を続けて絞り込み",
+    "didYouMean": "もしかして…",
     "empty": "フォントなし",
-    "topPicksTip": "ヒント: フォントをよく使うフォントの欄にドラッグすると固定できます",
+    "searching": "検索中…",
+    "topPicksTip": "フォントをドラッグして固定",
     "resetTopPicks": "よく使うフォントを初期設定に戻す"
   },
   "userList": {
@@ -785,16 +842,5 @@
     "spacebar": "スペース",
     "delete": "Delete",
     "mmb": "スクロールホイール"
-  },
-  "promoBanner": {
-    "presentations": "プレゼン",
-    "mcp": "AIで作図",
-    "comments": "コメント",
-    "teams": "チーム作業",
-    "voiceChat": "音声通話",
-    "withExcalidrawPlus": "Excalidraw+で",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "人間とAI向け"
   }
 }

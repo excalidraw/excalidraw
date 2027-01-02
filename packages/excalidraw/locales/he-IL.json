@@ -1,8 +1,10 @@
 {
   "labels": {
-    "signUp": "",
-    "signIn": "",
-    "upgrade": "",
+    "signUp": "הרשמה",
+    "signIn": "התחברות",
+    "upgrade": "שדרוג",
+    "tryExcalidrawPlus": "נסו את Excalidraw+‎",
+    "plusFreeTrial": "14 ימים בחינם",
     "paste": "הדבקה",
     "pasteAsPlaintext": "הדבקה ללא עיצוב",
     "pasteCharts": "הדבקת תרשימים",
@@ -21,9 +23,9 @@
     "copySource": "העתקת המקור ללוח הגזירים",
     "convertToCode": "המרה לקוד",
     "bringForward": "קירוב השכבה",
-    "sendToBack": "הרחקה אחורה",
+    "sendToBack": "הרחקה אחורה עד הסוף",
     "bringToFront": "קירוב לחזית",
-    "sendBackward": "הרחקה אחורה עד הסוף",
+    "sendBackward": "הרחקה אחורה",
     "delete": "מחיקה",
     "copyStyles": "העתקת סגנון",
     "pasteStyles": "הדבקת סגנונות",
@@ -83,7 +85,7 @@
     "large": "גדול",
     "veryLarge": "גדול מאוד",
     "solid": "אחיד",
-    "hachure": "קווים מקבילים קצרים להצגת כיוון וחדות שיפוע במפה",
+    "hachure": "קווקוו",
     "zigzag": "זיגזג",
     "crossHatch": "קווים מוצלבים",
     "thin": "דק",
@@ -115,14 +117,16 @@
     "collaborators": "שותפים",
     "you": "אני",
     "toggleGrid": "הצגת/הסתרת רשת",
-    "minimap": "",
-    "zoom": "",
+    "minimap": "מפה ממוזערת",
+    "zoom": "מרחק תצוגה",
     "addToLibrary": "הוספה לספרייה",
+    "addSelectionToLibrary": "הוספת הבחירה לספרייה",
     "removeFromLibrary": "הסרה מהספרייה",
     "libraryLoadingMessage": "הספרייה נטענת…",
     "libraries": "עיון בספריות",
     "loadingScene": "הסצנה נטענת…",
     "loadScene": "טעינת סצנה מקובץ",
+    "arrange": "סידור",
     "align": "יישור",
     "alignTop": "יישור למעלה",
     "alignBottom": "יישור למטה",
@@ -166,6 +170,7 @@
       "breakPolygon": "שבירת מצולע",
       "convertToPolygon": "המרה למצולע"
     },
+    "convertToPieSlice": "המרה לגזרת עיגול",
     "elementLock": {
       "lock": "נעילה",
       "unlock": "ביטול נעילה",
@@ -184,16 +189,17 @@
     "zoomToFitViewport": "שינוי מרחק התצוגה כך שיתאים לגודל המסך",
     "zoomToFitSelection": "שינוי מרחק התצוגה כך שיתאים לבחירה",
     "zoomToFit": "שינוי מרחק התצוגה כך שיוצגו כל הרכיבים",
+    "zoomToFitEnlarge": "שינוי מרחק התצוגה כך שיוצגו כל הרכיבים (הגדלה)",
     "installPWA": "התקנת Excalidraw לשימוש מקומי (PWA)",
     "autoResize": "לאפשר התאמה אוטומטית של גודל הכתב",
-    "toggleAutoResize": "",
+    "toggleAutoResize": "הפעלה/כיבוי של התאמה אוטומטית של גודל הטקסט",
     "imageCropping": "חיתוך תמונה",
     "unCroppedDimension": "ממדים ללא חיתוך",
     "copyElementLink": "העתקת קישור לפריט",
     "linkToElement": "קישור לפריט",
     "wrapSelectionInFrame": "לעטוף את הבחירה במסגרת",
-    "removeFrame": "",
-    "toggleWrap": "",
+    "removeFrame": "הסרת המסגרת",
+    "toggleWrap": "עטיפת הבחירה במסגרת או הוצאתה ממנה",
     "tab": "לשונית",
     "shapeSwitch": "החלפת צורה",
     "preferences": "העדפות",
@@ -203,10 +209,10 @@
     "boxSelectionOverlap": "חפיפה",
     "arrowBinding": "קשירת חצים",
     "midpointSnapping": "הצמדה לנקודות ביניים",
-    "showHints": "",
-    "inputDevice": "",
-    "inputDeviceTrackpad": "",
-    "inputDeviceMouse": ""
+    "showHints": "טיפים בסרגל הכלים",
+    "inputDevice": "התקן קלט",
+    "inputDeviceTrackpad": "טראקפד",
+    "inputDeviceMouse": "עכבר"
   },
   "elementLink": {
     "title": "קישור לפריט",
@@ -250,14 +256,14 @@
     "zoomIn": "התקרבות",
     "zoomOut": "התרחקות",
     "resetZoom": "איפוס מרחק התצוגה",
-    "zoomToFit": "",
+    "zoomToFit": "התאמה למסך",
     "menu": "תפריט",
     "done": "בוצע",
     "edit": "עריכה",
     "undo": "ביטול",
     "redo": "ביצוע מחדש",
     "resetLibrary": "איפוס ספרייה",
-    "reset": "",
+    "reset": "איפוס",
     "createNewRoom": "יצירת חדר חדש",
     "fullScreen": "מסך מלא",
     "darkMode": "מצב כהה",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "לא ניתן לייצא לוח ציור ריק.",
     "couldNotCopyToClipboard": "לא ניתן להעתיק ללוח.",
     "decryptFailed": "פענוח הצפנת הנתונים נכשל.",
+    "collabNewerVersion": "אחד השותפים משתמש בגרסה חדשה יותר של Excalidraw. יש לטעון מחדש את הדף כדי להמשיך לשתף פעולה.",
     "uploadedSecurly": "ההעלאה אובטחה באמצעות הצפנה מקצה לקצה, פירוש הדבר שהשרת של Excalidraw וגורמי צד ג׳ לא יכולים לקרוא את התוכן.",
     "loadSceneOverridePrompt": "טעינה של ציור חיצוני תחליף את התוכן הקיים שלך. האם תרצה להמשיך?",
     "collabStopOverridePrompt": "עצירת השיתוף תוביל למחיקת הציור הקודם ששמור מקומית בדפדפן. האם אתה בטוח?\n\n(אם תרצה לשמור את הציור המקומי, סגור את הטאב של הדפדפן במקום.)",
     "errorAddingToLibrary": "לא ניתן להוסיף פריט לספרייה",
     "errorRemovingFromLibrary": "לא ניתן להסיר פריט מהספריה",
     "confirmAddLibrary": "זה יוסיף {{numShapes}} צורה(ות) לספריה שלך. האם אתה בטוח?",
-    "imageDoesNotContainScene": "נראה שהתמונה לא מכילה מידע על הסצינה. האם אפשרת הטמעת מידע הסצינה בעת השמירה?",
+    "imageDoesNotContainScene": "נראה שהתמונה לא מכילה נתוני ציור. האם האפשרות \"הכללת נתוני הציור\" הייתה מופעלת בעת הייצוא?",
     "cannotRestoreFromImage": "לא הצלחנו לשחזר את הסצנה מקובץ התמונה",
     "invalidSceneUrl": "ייבוא מידע סצנה מהקישור שסופק כשל. או שהוא משובש, או שאינו מכיל מידע של Excalidraw בפורמט JSON.",
     "resetLibrary": "פעולה זו תנקה את כל הספריה שלך. אתה בטוח?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "משיכת התמונה נכשלה.",
     "cannotResolveCollabServer": "לא הצלחתי להתחבר לשרת השיתוף. אנא רענן את הדף ונסה שוב.",
     "importLibraryError": "לא ניתן היה לטעון את הספריה",
+    "saveFileError": "לא ניתן היה לשמור את הקובץ. נא לנסות שוב.",
+    "exportFileChanged": "ה־PNG לא יוצא כי בקובץ יש שינויים חדשים יותר.",
     "saveLibraryError": "שמירת הספריה בזיכרון לא הצליחה. יש לשמור את הספריה מקומית כקובץ כדי לוודא שהשינויים לא ילכו לאיבוד.",
     "collabSaveFailed": "לא הצלחתי להתחבר למסד הנתונים האחורי. אם הבעיה ממשיכה, כדאי שתשמור את הקובץ מקומית כדי לוודא שלא תאבד את העבודה שלך.",
     "collabSaveFailed_sizeExceeded": "לא הצלחתי לשמור למסד הנתונים האחורי, נראה שהקנבס שלך גדול מדי. כדאי שתשמור את הקובץ מקומית כדי לוודא שלא תאבד את העבודה שלך.",
@@ -345,7 +354,7 @@
     "eraser": "מחק",
     "frame": "כלי מסגרת",
     "magicframe": "תרשים קווי מתאר לקוד",
-    "stickynote": "",
+    "stickynote": "פתק דביק",
     "embeddable": "הטמעה באתר",
     "laser": "סמן לייזר",
     "autoshape": "ציור אל צורה",
@@ -371,7 +380,7 @@
     "group": "קבוצה",
     "frame": "מסגרת",
     "magicframe": "מתרשים קווי מתאר לקוד",
-    "stickynote": "",
+    "stickynote": "פתק דביק",
     "embeddable": "הטמעה באתר",
     "selection": "בחירה",
     "iframe": "IFrame"
@@ -390,16 +399,16 @@
     "freeDraw": "לחץ וגרור, שחרר כשסיימת",
     "text": "טיפ: אפשר להוסיף טקסט על ידי לחיצה כפולה בכל מקום עם כלי הבחירה",
     "embeddable": "לחצו וגררו כדי ליצור הטמעת אתר",
-    "stickynote": "",
+    "stickynote": "לחצו כדי להוסיף פתק, או גררו כדי לקבוע את גודלו",
     "autoshape": "צייר מלבנים, עיגולים, יהלומים, קווים וחצים",
     "text_selected": "לחיצה כפולה או הקשה על {{shortcut}} יאפשרו לך לערוך את הטקסט",
     "text_editing": "יש ללחוץ על {{shortcut_1}} או {{shortcut_2}} לסיום העריכה",
-    "toggleTextAutoResize": "",
+    "toggleTextAutoResize": "‏{{shortcut}} להפעלה/כיבוי של התאמה אוטומטית של גודל הטקסט",
     "linearElementMulti": "לחץ על הנקודה האחרונה או הקש על {{shortcut_1}} או {{shortcut_2}} כדי לסיים",
     "lockAngle": "ניתן להגביל את הזווית על ידי החזקת {{shortcut}}",
     "resize": "ניתן להגביל פרופורציות על ידי החזקת {{shortcut_1}} בזמן שינוי הגודל, החזק את {{shortcut_2}} כדי לשנות גודל מהמרכז",
     "resizeImage": "ניתן לשנות גודל חופשי על ידי החזקת {{shortcut_1}}, החזק את {{shortcut_2}} כדי לשנות גודל מהמרכז",
-    "resizeStickyNote": "",
+    "resizeStickyNote": "החזיקו את {{shortcut_1}} לשינוי גודל חופשי, או את {{shortcut_2}} לשינוי גודל מהמרכז",
     "rotate": "ניתן להגביל זוויות על ידי החזקת {{shortcut}} בזמן סיבוב",
     "toggleArrowhead": "לחץ לחיצה כפולה כדי להחליף בין צורות ראש החץ",
     "lineEditor_info": "החזק את {{shortcut_1}} ולחץ לחיצה כפולה או לחץ על {{shortcut_2}} כדי לערוך נקודות",
@@ -410,7 +419,7 @@
     "bindTextToElement": "‏{{shortcut}} להוספת טקסט",
     "createFlowchart": "‏{{shortcut}} ליצירת תרשים זרימה",
     "deepBoxSelect": "החזק את {{shortcut}} לבחירה עמוקה ולמניעת גרירה",
-    "cycleSelection": "",
+    "cycleSelection": "לחצו תוך החזקת {{shortcut}} כדי לעבור בין רכיבים חופפים, או גררו כדי לשכפל",
     "eraserRevert": "החזק את {{shortcut}} כדי לשחזר את הרכיבים המסומנים למחיקה",
     "firefox_clipboard_write": "יכולות זה ניתנת להפעלה על ידי שינוי הדגל של \"dom.events.asyncClipboard.clipboardItem\" למצב \"true\". כדי לשנות את הדגל בדפדפן Firefox, בקר בעמוד ״about:config״.",
     "disableSnapping": "החזק את {{shortcut}} כדי לבטל את ההצמדה",
@@ -419,12 +428,13 @@
   },
   "canvasError": {
     "cannotShowPreview": "לא ניתן להראות תצוגה מקדימה",
+    "pngTooLarge": "ה־PNG הזה גדול מדי לייצוא. כדאי לנסות בחירה קטנה יותר, קנה מידה נמוך יותר או SVG.",
     "canvasTooBig": "הקנבס עלול להיות גדול מדי.",
     "canvasTooBigTip": "טיפ: נסה להזיז את הרכיבים הרחוקים ביותר מעט קרוב יותר האחד לשני."
   },
   "errorSplash": {
     "headingMain": "התעוררה איזו שגיאה. נא לנסות <button>לרענן את העמוד</button>.",
-    "clearCanvasMessage": "אם טעינה מחדש לא עובדת, נסה ",
+    "clearCanvasMessage": "אם טעינה מחדש לא עובדת, נא לנסות <button>לנקות את הקנבס</button>.",
     "clearCanvasCaveat": " זה יגרום לאובדן העבודה ",
     "trackedToSentry": "השגיאה עם המזהה {{eventId}} במעקב במערכת שלך.",
     "openIssueMessage": "אנו נזהרים מאוד לא להכניס מידע על הסצנה שלך בתוך דיווח התקלה. אם הסצנה אינה פרטית, אנא שקלו לשלוח אותה ל<button>מעקב השגיאות שלנו</button>. אנא הוסיפו בתחתית הבאג מידע על ידי העתקה והדבקה לתוך הסוגיה ב-GitHub.",
@@ -527,19 +537,47 @@
   },
   "publishSuccessDialog": {
     "title": "הספריה הוגשה",
-    "content": "תודה {{authorName}}. הספריה שלך נשלחה לבחינה. תוכל לעקוב אחרי סטטוס הפרסום"
+    "content": "תודה {{authorName}}. הספריה שלך נשלחה לבחינה. תוכל לעקוב אחרי סטטוס הפרסום <link>כאן</link>"
   },
   "confirmDialog": {
     "resetLibrary": "איפוס ספריה",
     "removeItemsFromLib": "הסר את הפריטים הנבחרים מהספריה"
   },
   "imageExportDialog": {
-    "header": "ייצוא תמונה",
+    "pngExported": "ה־PNG יוצא",
+    "cancelPng": "ביטול ייצוא ה־PNG",
+    "cancelPngSave": "ביטול שמירת ה־PNG",
+    "finishingPng": "ייצוא ה־PNG מסתיים",
+    "backgroundExport": "הרצה ברקע",
+    "stopPng": {
+      "title": "לעצור את ייצוא ה־PNG?",
+      "message": "ה־PNG החדש עדיין לא הושלם. אם הוא מחליף את {{fileName}}, התוכן הישן כבר נמחק.",
+      "keep": "המשך הייצוא",
+      "stop": "עצירת הייצוא"
+    },
+    "savePng": "שמירת PNG",
+    "largeClipboard": {
+      "title": "התמונה הזו גדולה מדי ללוח",
+      "message": "תמונות גדולות עלולות לצרוך הרבה זיכרון ולהיכשל בהדבקה. Excalidraw מגביל העתקות ללוח ל־{{limit}} מגה־פיקסל.",
+      "saveHint": "אפשר להעתיק תמונה קטנה יותר או לשמור PNG ברזולוציה מלאה.",
+      "copy": "העתקה בגודל ‎{{width}} × {{height}}‎"
+    },
+    "largePng": {
+      "title": "לייצא PNG גדול מאוד?",
+      "overLimit": "ה־PNG הזה חורג ממגבלת הגודל",
+      "message": "ייצוא של כל כך הרבה פיקסלים עשוי לקחת זמן. ייתכן שיישומים מסוימים יתקשו לפתוח את התמונה. אם הגודל נראה לא צפוי, כדאי לבדוק אם יש רכיבים מרוחקים.",
+      "reduce": "אפשר לייצא את הציור הזה ב־‎1×‎ במקום. קנה המידה הרגיל שלך יישאר כפי שהוא.",
+      "atOne": "ייצוא ב־‎1× ({{width}} × {{height}})‎",
+      "proceed": "לייצא בכל זאת"
+    },
+    "header": "ייצוא",
     "label": {
       "withBackground": "רקע",
+      "scaleMatchesDisplay": "‎{{scale}}×‎ תואם למסך הזה",
+      "fileType": "סוג קובץ",
       "onlySelected": "רק את מה שנבחר",
       "darkMode": "מצב כהה",
-      "embedScene": "הטמעת סצנה",
+      "embedScene": "הכללת נתוני הציור",
       "scale": "קנה מידה",
       "padding": "ריפוד"
     },
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "ייצוא ל־PNG",
       "exportToSvg": "ייצוא ל־SVG",
-      "copyPngToClipboard": "העתקת PNG ללוח"
+      "copyPngToClipboard": "העתקת PNG ללוח",
+      "copySvgToClipboard": "העתקת SVG ללוח"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "העתקה ללוח"
+      "download": "הורדת {{type}}"
+    },
+    "hint": {
+      "embedScene": "אפשר לייבא את הקובץ מאוחר יותר כדי לערוך את הציור"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "זווית",
+    "arcSweep": "זווית הקשת",
+    "arcStart": "התחלה",
+    "arcShowInDegrees": "{{property}} (לחיצה להצגה במעלות)",
+    "arcShowInPercent": "{{property}} (לחיצה להצגה באחוזים)",
     "shapes": "צורות",
     "height": "גובה",
     "scene": "תצוגה",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "נשמר לקובץ {filename}",
     "canvas": "קנבאס",
     "selection": "בחירה",
-    "pasteAsSingleElement": "השתמש ב- {{shortcut}} כדי להדביק כפריט יחיד,\nאו הדבק לתוך עורך טקסט קיים",
+    "pastedAsSingleText": "הודבק כרכיב טקסט יחיד.",
+    "splitIntoTextElements": "פיצול לרכיבי טקסט נפרדים",
+    "pastedAsTextElements": "הודבק כרכיבי טקסט נפרדים.",
+    "pasteAsSingleText": "הדבקה כרכיב טקסט יחיד",
     "unableToEmbed": "הטמעת כתובת הרשת הזו אינה מותרת לעת עתה. העלו סוגיה ב-GitHub כדי לבקש שכתובת זו תכנס לרשימה המותרת",
     "unrecognizedLinkFormat": "הקישור שהוטמע אינו בפורמט המצופה. אנא נסו להדביק מחדש את מחרוזת ההטמעה מהאתר המבוקש",
     "elementLinkCopied": "קישור הועתק ללוח"
@@ -664,31 +711,31 @@
       "shareableLink": {
         "title": "טעינה מקישור",
         "button": "החלפת התוכן שלי",
-        "description": "טעינת הקובץ <bold>תחליף את התוכן הקיים</bold>.<br></br>אתם יכולים לגבות את העבודה שלכם תחילה בעזרת האפשרויות שלהלן."
+        "description": "טעינת ציור חיצוני <bold>תחליף את התוכן הקיים</bold>.<br></br>אתם יכולים לגבות את העבודה שלכם תחילה בעזרת האפשרויות שלהלן."
       }
     }
   },
   "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
+    "replace": "שחררו כדי להחליף את התוכן",
+    "add": "שחררו כדי להוסיף לקנבס",
+    "importLibrary": "שחררו כדי לייבא ספרייה",
+    "replaceHint": "החזיקו את <shift>Shift</shift> כדי לשמור על התוכן הקיים",
+    "keepHint": "התוכן הקיים שלך יישמר",
+    "libraryHint": "קובצי ספרייה יתווספו לספרייה הקיימת",
+    "replacedToast": "התוכן הוחלף. {{shortcut}} לביטול"
   },
   "mermaid": {
     "title": "Mermaid ל־Excalidraw",
     "button": "הוספה",
-    "description": "",
+    "description": "<flowchartLink>תרשימי זרימה</flowchartLink>, תרשימי <sequenceLink>רצף</sequenceLink>, <classLink>מחלקות</classLink>, <stateLink>מצבים</stateLink> ו<erdLink>ישויות־קשרים</erdLink>, <ganttLink>תרשימי גאנט</ganttLink>, <quadrantLink>תרשימי רביעים</quadrantLink> ו<timelineLink>צירי זמן</timelineLink> מומרים לרכיבי Excalidraw. סוגים אחרים נוספים כתמונה.",
     "syntax": "תחביר Mermaid",
     "preview": "תצוגה מקדימה",
     "label": "Mermaid",
-    "inputPlaceholder": "",
+    "inputPlaceholder": "כתבו כאן את הגדרת תרשים ה־Mermaid...",
     "autoFixAvailable": "התיקון האוטומטי זמין",
-    "loadError": "",
-    "loadErrorReload": "",
-    "reload": ""
+    "loadError": "לא ניתן היה לטעון את Mermaid. יש לבדוק את החיבור לאינטרנט ולנסות שוב.",
+    "loadErrorReload": "לא ניתן היה לטעון את Mermaid. יש לטעון מחדש את הדף כדי לנסות שוב.",
+    "reload": "טעינה מחדש"
   },
   "ttd": {
     "error": "שגיאה!"
@@ -744,10 +791,20 @@
       "old": "ישן"
     },
     "sceneFonts": "בסצינה הנוכחית",
+    "favoriteFonts": "מועדפים",
     "availableFonts": "הפונטים הקיימים",
+    "loadMore": "עיון בפונטים נוספים",
+    "loadingMore": "בטעינה…",
+    "searchForMore": "אפשר למצוא עוד בחיפוש",
+    "addToFavorites": "גררו למועדפים",
+    "removeFromFavorites": "הסרה מהמועדפים",
+    "searchResults": "תוצאות חיפוש",
+    "moreResults": "‎+{{count}}‎ נוספים, המשיכו להקליד כדי לצמצם",
+    "didYouMean": "האם התכוונת ל…",
     "empty": "לא נמצאו פונטים",
-    "topPicksTip": "",
-    "resetTopPicks": ""
+    "searching": "בחיפוש…",
+    "topPicksTip": "גררו פונט כדי להצמיד אותו",
+    "resetTopPicks": "איפוס לבחירות המובילות של ברירת המחדל"
   },
   "userList": {
     "empty": "לא נמצאו משתמשים",
@@ -785,16 +842,5 @@
     "spacebar": "רווח",
     "delete": "מחיקה",
     "mmb": "גלגלת העכבר"
-  },
-  "promoBanner": {
-    "presentations": "מצגות",
-    "mcp": "ציור בעזרת AI",
-    "comments": "הוספת הערות",
-    "teams": "עבודת צוות",
-    "voiceChat": "שיחה קולית",
-    "withExcalidrawPlus": "ב־Excalidraw+‎",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "לבני אדם ול־AI"
   }
 }

@@ -1,8 +1,10 @@
 {
   "labels": {
     "signUp": "Daftar",
-    "signIn": "Daftar",
-    "upgrade": "",
+    "signIn": "Masuk",
+    "upgrade": "Tingkatkan",
+    "tryExcalidrawPlus": "Coba Excalidraw+",
+    "plusFreeTrial": "Gratis 14 hari",
     "paste": "Tempel",
     "pasteAsPlaintext": "Tempel sebagai teks biasa",
     "pasteCharts": "Tempel diagram",
@@ -28,7 +30,7 @@
     "copyStyles": "Salin gaya",
     "pasteStyles": "Tempelkan gaya",
     "stroke": "Guratan",
-    "textColor": "",
+    "textColor": "Warna teks",
     "changeStroke": "Ubah warna garis",
     "background": "Latar",
     "changeBackground": "Ubah warna latar",
@@ -67,7 +69,7 @@
     "arrowhead_cardinality_zero_or_one": "kardinalitas (nol atau tidak ada)",
     "arrowhead_cardinality_zero_or_many": "kardinalitas (nol atau banyak)",
     "more_options": "Pilihan lain",
-    "cardinality": "kardinalitas ",
+    "cardinality": "Kardinalitas",
     "arrowtypes": "Jenis panah",
     "arrowtype_sharp": "Panah runcing",
     "arrowtype_round": "Panah melengkung",
@@ -86,7 +88,7 @@
     "hachure": "Garis-garis",
     "zigzag": "Bentuk Z",
     "crossHatch": "Asiran silang",
-    "thin": "Lembut",
+    "thin": "Tipis",
     "bold": "Tebal",
     "left": "Kiri",
     "center": "Tengah",
@@ -115,14 +117,16 @@
     "collaborators": "Kolaborator",
     "you": "Kamu",
     "toggleGrid": "Toggle grid",
-    "minimap": "",
-    "zoom": "",
+    "minimap": "Peta mini",
+    "zoom": "Zoom",
     "addToLibrary": "Tambahkan ke pustaka",
+    "addSelectionToLibrary": "Tambahkan pilihan ke pustaka",
     "removeFromLibrary": "Hapus dari pustaka",
     "libraryLoadingMessage": "Memuat pustaka…",
     "libraries": "Telusur pustaka",
     "loadingScene": "Memuat pemandangan…",
     "loadScene": "Muat dari file",
+    "arrange": "Atur",
     "align": "Perataan",
     "alignTop": "Rata atas",
     "alignBottom": "Rata bawah",
@@ -159,13 +163,14 @@
       "goToElement": "Ke unsur sasaran"
     },
     "lineEditor": {
-      "edit": "Edit tautan",
+      "edit": "Edit garis",
       "editArrow": "Ubah Panah"
     },
     "polygon": {
       "breakPolygon": "Pecah poligon",
       "convertToPolygon": "Konversi ke poligon"
     },
+    "convertToPieSlice": "Ubah menjadi irisan lingkaran",
     "elementLock": {
       "lock": "Kuncikan",
       "unlock": "Lepas",
@@ -184,29 +189,30 @@
     "zoomToFitViewport": "Perbesar agar sesuai dengan viewport",
     "zoomToFitSelection": "Memperbesar agar sesuai dengan pilihan",
     "zoomToFit": "Memperbesar agar unsur pas semua",
+    "zoomToFitEnlarge": "Memperbesar agar unsur pas semua (perbesar)",
     "installPWA": "Install Excalidraw secara lokal (PWA)",
     "autoResize": "Mengaktifkan pengubahan ukuran teks secara otomatis",
-    "toggleAutoResize": "",
+    "toggleAutoResize": "Aktifkan/nonaktifkan pengubahan ukuran teks otomatis",
     "imageCropping": "Pemangkasan gambar",
     "unCroppedDimension": "Dimensi yang tidak dipotong",
     "copyElementLink": "Salin tautan ke objek",
     "linkToElement": "Taut ke objek",
     "wrapSelectionInFrame": "Bungkus pilihan dalam bingkai",
-    "removeFrame": "",
-    "toggleWrap": "",
+    "removeFrame": "Hapus bingkai",
+    "toggleWrap": "Bungkus atau lepas bungkus pilihan",
     "tab": "Tab",
-    "shapeSwitch": "Keputusan",
+    "shapeSwitch": "Ganti bentuk",
     "preferences": "Preferensi",
     "preferences_toolLock": "Kunci alat",
-    "boxSelectionMode": "Pilih pada",
+    "boxSelectionMode": "Pilih jika",
     "boxSelectionContain": "Cakup penuh",
     "boxSelectionOverlap": "Tumpang tindih",
     "arrowBinding": "Pengikatan anak panah",
     "midpointSnapping": "Rapatkan ke titik tengah",
-    "showHints": "",
-    "inputDevice": "",
-    "inputDeviceTrackpad": "",
-    "inputDeviceMouse": ""
+    "showHints": "Petunjuk bilah alat",
+    "inputDevice": "Perangkat input",
+    "inputDeviceTrackpad": "Trackpad",
+    "inputDeviceMouse": "Mouse"
   },
   "elementLink": {
     "title": "Taut ke objek",
@@ -250,14 +256,14 @@
     "zoomIn": "Besarkan",
     "zoomOut": "Kecilkan",
     "resetZoom": "Reset Pembesaran",
-    "zoomToFit": "",
+    "zoomToFit": "Paskan ke layar",
     "menu": "Menu",
     "done": "Selesai",
     "edit": "Sunting",
     "undo": "Urungkan",
     "redo": "Ulangi",
     "resetLibrary": "Reset pustaka",
-    "reset": "",
+    "reset": "Setel ulang",
     "createNewRoom": "Buat ruang baru",
     "fullScreen": "Layar penuh",
     "darkMode": "Mode gelap",
@@ -285,13 +291,14 @@
     "cannotExportEmptyCanvas": "Tidak bisa mengekspor kanvas kosong",
     "couldNotCopyToClipboard": "Tidak bisa menyalin ke papan klip.",
     "decryptFailed": "Tidak dapat mengdekripsi data.",
+    "collabNewerVersion": "Seorang kolaborator menggunakan versi Excalidraw yang lebih baru. Muat ulang laman untuk terus berkolaborasi.",
     "uploadedSecurly": "Pengunggahan ini telah diamankan menggunakan enkripsi end-to-end, artinya server Excalidraw dan pihak ketiga tidak data membaca nya",
     "loadSceneOverridePrompt": "Memuat gambar external akan mengganti konten Anda yang ada. Apakah Anda ingin melanjutkan?",
     "collabStopOverridePrompt": "Menghentikan sesi akan menimpa gambar Anda yang tersimpan secara lokal. Anda yakin?\n\n(Jika Anda ingin menyimpan gambar lokal Anda, gantinya cukup tutup tab browser.)",
     "errorAddingToLibrary": "Tidak dapat menambahkan item ke pustaka",
     "errorRemovingFromLibrary": "Tidak dapat membuang item dari pustaka",
     "confirmAddLibrary": "Ini akan menambahkan {{numShapes}} bentuk ke pustaka Anda. Anda yakin?",
-    "imageDoesNotContainScene": "Gambar ini tampaknya tidak ada data pemandangan. Apakah penyematan pemandangan sudah diaktifkan saat ekspor?",
+    "imageDoesNotContainScene": "Gambar ini tampaknya tidak berisi data gambar. Apakah \"Sertakan data gambar\" diaktifkan saat diekspor?",
     "cannotRestoreFromImage": "Pemandangan tidak dapat dipulihkan dari file gambar ini",
     "invalidSceneUrl": "Tidak dapat impor pemandangan dari URL. Kemungkinan URL itu rusak atau tidak berisi data JSON Excalidraw yang valid.",
     "resetLibrary": "Ini akan menghapus pustaka Anda. Anda yakin?",
@@ -308,6 +315,8 @@
     "failedToFetchImage": "Gagal memuat gambar.",
     "cannotResolveCollabServer": "Tidak dapat terhubung ke server kolab. Muat ulang laman dan coba lagi.",
     "importLibraryError": "Tidak dapat memuat pustaka",
+    "saveFileError": "Tidak dapat menyimpan file. Coba lagi.",
+    "exportFileChanged": "PNG tidak diekspor karena file memiliki perubahan yang lebih baru.",
     "saveLibraryError": "Tidak dapat menyimpan library ke penyimpanan. Simpanlah library Anda ke file secara lokal untuk memastikan Anda tidak kehilangan perubahan.",
     "collabSaveFailed": "Tidak dapat menyimpan ke dalam basis data server. Jika masih berlanjut, Anda sebaiknya simpan berkas Anda secara lokal untuk memastikan pekerjaan Anda tidak hilang.",
     "collabSaveFailed_sizeExceeded": "Tidak dapat menyimpan ke dalam basis data server, tampaknya ukuran kanvas terlalu besar. Anda sebaiknya simpan berkas Anda secara lokal untuk memastikan pekerjaan Anda tidak hilang.",
@@ -345,7 +354,7 @@
     "eraser": "Penghapus",
     "frame": "Alat bingkai",
     "magicframe": "Wireframe menjadi code",
-    "stickynote": "",
+    "stickynote": "Catatan tempel",
     "embeddable": "Sematan Web",
     "laser": "Penunjuk laser",
     "autoshape": "Gambar ke bentuk",
@@ -371,7 +380,7 @@
     "group": "Kelompok",
     "frame": "Bingkai",
     "magicframe": "Wireframe-kan code",
-    "stickynote": "",
+    "stickynote": "Catatan tempel",
     "embeddable": "Sematan Web",
     "selection": "Seleksi",
     "iframe": "IFrame"
@@ -390,16 +399,16 @@
     "freeDraw": "Klik dan seret, lepaskan jika Anda selesai",
     "text": "Tip: Anda juga dapat menambahkan teks dengan klik ganda di mana saja dengan alat pemilihan",
     "embeddable": "Pencet-seret untuk membuat sematan situs",
-    "stickynote": "",
+    "stickynote": "Klik untuk menempatkan catatan, atau seret untuk mengatur ukurannya",
     "autoshape": "Gambar persegi panjang, lingkaran, belah ketupat, garis, dan anak panah",
     "text_selected": "Klik dua kali atau tekan {{shortcut}} untuk mengedit teks",
     "text_editing": "Tekan {{shortcut_1}} atau {{shortcut_2}} untuk menyelesaikan pengeditan",
-    "toggleTextAutoResize": "",
+    "toggleTextAutoResize": "{{shortcut}} untuk mengaktifkan/menonaktifkan pengubahan ukuran teks otomatis",
     "linearElementMulti": "Klik pada titik terakhir atau tekan {{shortcut_1}} atau {{shortcut_2}} untuk selesai",
     "lockAngle": "Anda dapat mengunci sudut dengan menahan {{shortcut}}",
     "resize": "Anda dapat menjaga proporsi dengan menahan {{shortcut_1}} saat mengubah ukuran, tahan {{shortcut_2}} untuk mengubah ukuran dari pusat",
     "resizeImage": "Anda dapat mengubah ukuran secara bebas dengan menahan {{shortcut_1}} , tahan {{shortcut_2}} untuk mengubah ukuran dari pusat",
-    "resizeStickyNote": "",
+    "resizeStickyNote": "tahan {{shortcut_1}} untuk mengubah ukuran secara bebas, {{shortcut_2}} untuk mengubah ukuran dari pusat",
     "rotate": "Anda dapat mengunci sudut dengan menahan {{shortcut}} saat memutar",
     "toggleArrowhead": "Klik dua kali untuk beralih mata panah",
     "lineEditor_info": "Tahan {{shortcut_1}} lalu klik dua kali atau tekan {{shortcut_2}} untuk mengedit titik",
@@ -410,7 +419,7 @@
     "bindTextToElement": "{{shortcut}} untuk menambahkan teks",
     "createFlowchart": "{{shortcut}} untuk membuat diagram alir",
     "deepBoxSelect": "Tahan {{shortcut}} untuk memilih tingkat dalam, dan untuk mencegah pergeseran",
-    "cycleSelection": "",
+    "cycleSelection": "Klik sambil menahan {{shortcut}} untuk beralih antar unsur yang bertumpuk, atau seret untuk menduplikat",
     "eraserRevert": "Tahan {{shortcut}} untuk mengembalikan elemen yang ditandai untuk dihapus",
     "firefox_clipboard_write": "Fitur ini dapat diaktifkan melalui pengaturan flag \"dom.events.asyncClipboard.clipboardItem\" ke \"true\". Untuk mengganti flag di Firefox, pergi ke laman \"about:config\".",
     "disableSnapping": "Tahan {{shortcut}} untuk menonaktifkan penambatan (snapping)",
@@ -419,6 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Tidak dapat menampilkan pratinjau",
+    "pngTooLarge": "PNG ini terlalu besar untuk diekspor. Coba pilihan yang lebih kecil, skala yang lebih rendah, atau SVG.",
     "canvasTooBig": "Kanvas mungkin terlalu besar.",
     "canvasTooBigTip": "Kiat: coba pindahkan unsur terjauh lebih dekat lagi."
   },
@@ -534,14 +544,42 @@
     "removeItemsFromLib": "Hapus item yang dipilih dari pustaka"
   },
   "imageExportDialog": {
-    "header": "Ekspor gambar",
+    "pngExported": "PNG diekspor",
+    "cancelPng": "Batalkan ekspor PNG",
+    "cancelPngSave": "Batalkan penyimpanan PNG",
+    "finishingPng": "Menyelesaikan ekspor PNG",
+    "backgroundExport": "Jalankan di latar belakang",
+    "stopPng": {
+      "title": "Hentikan ekspor PNG?",
+      "message": "PNG baru belum selesai. Jika Anda mengganti {{fileName}}, isi lamanya sudah hilang.",
+      "keep": "Lanjutkan ekspor",
+      "stop": "Hentikan ekspor"
+    },
+    "savePng": "Simpan PNG",
+    "largeClipboard": {
+      "title": "Gambar ini terlalu besar untuk papan klip",
+      "message": "Gambar besar dapat memakai banyak memori dan gagal ditempel. Excalidraw membatasi salinan papan klip hingga {{limit}} megapiksel.",
+      "saveHint": "Salin gambar yang lebih kecil atau simpan PNG untuk resolusi penuh.",
+      "copy": "Salin dengan ukuran {{width}} × {{height}}"
+    },
+    "largePng": {
+      "title": "Ekspor PNG yang sangat besar?",
+      "overLimit": "PNG ini melebihi batas ukuran",
+      "message": "Mengekspor piksel sebanyak ini bisa memakan waktu. Beberapa aplikasi mungkin kesulitan membuka gambar ini. Jika ukurannya tidak seperti yang diharapkan, periksa apakah ada unsur yang letaknya jauh.",
+      "reduce": "Sebagai gantinya, Anda dapat mengekspor gambar ini pada 1×. Skala yang biasa Anda pakai tidak akan berubah.",
+      "atOne": "Ekspor pada 1× ({{width}} × {{height}})",
+      "proceed": "Tetap ekspor"
+    },
+    "header": "Ekspor",
     "label": {
       "withBackground": "Latar",
+      "scaleMatchesDisplay": "{{scale}}× cocok dengan layar ini",
+      "fileType": "Jenis file",
       "onlySelected": "Hanya yang dipilih",
       "darkMode": "Mode gelap",
-      "embedScene": "Sematkan pemandangan",
+      "embedScene": "Sertakan data gambar",
       "scale": "Skala",
-      "padding": "Lapisan"
+      "padding": "Jarak tepi"
     },
     "tooltip": {
       "embedScene": "Data pemandangan akan diekspor ke bentuk PNG/SVG sehingga pemandangan dapat dipulihkan darinya.\nUkuran berkas ekspor akan membesar."
@@ -549,12 +587,14 @@
     "title": {
       "exportToPng": "Ekspor ke PNG",
       "exportToSvg": "Ekspor ke SVG",
-      "copyPngToClipboard": "Salin PNG ke papan klip"
+      "copyPngToClipboard": "Salin PNG ke papan klip",
+      "copySvgToClipboard": "Salin SVG ke papan klip"
     },
     "button": {
-      "exportToPng": "PNG",
-      "exportToSvg": "SVG",
-      "copyPngToClipboard": "Salin ke papan klip"
+      "download": "Unduh {{type}}"
+    },
+    "hint": {
+      "embedScene": "Impor file ini nanti untuk menyunting gambar"
     }
   },
   "encrypted": {
@@ -563,6 +603,10 @@
   },
   "stats": {
     "angle": "Sudut",
+    "arcSweep": "Sudut busur",
+    "arcStart": "Awal",
+    "arcShowInDegrees": "{{property}} (klik untuk derajat)",
+    "arcShowInPercent": "{{property}} (klik untuk persen)",
     "shapes": "Bentuk",
     "height": "Tinggi",
     "scene": "Pemandangan",
@@ -579,7 +623,7 @@
     "width": "Lebar"
   },
   "toast": {
-    "addedToLibrary": "Tambahkan ke pustaka",
+    "addedToLibrary": "Ditambahkan ke pustaka",
     "copyStyles": "Gaya tersalin.",
     "copyToClipboard": "Tersalin ke papan klip.",
     "copyToClipboardAsPng": "Tersalin {{exportSelection}} ke clipboard sebagai PNG\n({{exportColorScheme}})",
@@ -588,7 +632,10 @@
     "fileSavedToFilename": "Disimpan ke {filename}",
     "canvas": "kanvas",
     "selection": "pilihan",
-    "pasteAsSingleElement": "Gunakan {{shortcut}} untuk menempel unsur tunggal,\natau tempel ke penyunting teks",
+    "pastedAsSingleText": "Ditempel sebagai satu unsur teks.",
+    "splitIntoTextElements": "Pisahkan menjadi beberapa unsur teks",
+    "pastedAsTextElements": "Ditempel sebagai unsur teks terpisah.",
+    "pasteAsSingleText": "Tempel sebagai satu unsur teks",
     "unableToEmbed": "Menyemat URL ini saat ini tidak boleh. Ajukan \"Issue\" di GitHub untuk meminta URL masuk daftar putih",
     "unrecognizedLinkFormat": "Tautan yang disematkan tidak sesuai dengan syarat format. Coba tempel untaian 'embed' (semat) yang disediakan situs sumber",
     "elementLinkCopied": "Tautan disalin ke papan klip"
@@ -659,36 +706,36 @@
       "loadFromFile": {
         "title": "Muat dari file",
         "button": "Muat dari file",
-        "description": "Memuat dari file yang akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
+        "description": "Memuat dari file akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
       },
       "shareableLink": {
         "title": "Muat dari link",
         "button": "Ganti konten saya",
-        "description": "Memuat dari file yang akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
+        "description": "Memuat gambar eksternal akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
       }
     }
   },
   "fileDrop": {
-    "replace": "",
-    "add": "",
-    "importLibrary": "",
-    "replaceHint": "",
-    "keepHint": "",
-    "libraryHint": "",
-    "replacedToast": ""
+    "replace": "Lepaskan untuk mengganti konten",
+    "add": "Lepaskan untuk menambahkan ke kanvas",
+    "importLibrary": "Lepaskan untuk mengimpor pustaka",
+    "replaceHint": "Tahan <shift>Shift</shift> untuk mempertahankan konten yang ada",
+    "keepHint": "Konten yang ada akan dipertahankan",
+    "libraryHint": "File pustaka akan ditambahkan ke pustaka yang ada",
+    "replacedToast": "Konten diganti. {{shortcut}} untuk mengurungkan"
   },
   "mermaid": {
     "title": "Mermaid menjadi Excalidraw",
     "button": "Sisipkan",
-    "description": "",
+    "description": "<flowchartLink>Diagram alir</flowchartLink>, diagram <sequenceLink>urutan</sequenceLink>, <classLink>kelas</classLink>, <stateLink>status</stateLink>, dan <erdLink>relasi entitas</erdLink>, <ganttLink>bagan Gantt</ganttLink>, <quadrantLink>bagan kuadran</quadrantLink>, serta <timelineLink>lini masa</timelineLink> dikonversi menjadi unsur Excalidraw. Jenis lainnya disisipkan sebagai gambar.",
     "syntax": "Syntax Mermaid",
     "preview": "Pratinjau",
     "label": "Mermaid",
-    "inputPlaceholder": "",
+    "inputPlaceholder": "Tulis definisi diagram Mermaid di sini...",
     "autoFixAvailable": "Perbaikan otomatis tersedia",
-    "loadError": "",
-    "loadErrorReload": "",
-    "reload": ""
+    "loadError": "Tidak dapat memuat Mermaid. Periksa koneksi internet Anda dan coba lagi.",
+    "loadErrorReload": "Tidak dapat memuat Mermaid. Muat ulang laman untuk mencoba lagi.",
+    "reload": "Muat ulang"
   },
   "ttd": {
     "error": "Terjadi kesalahan!"
@@ -744,10 +791,20 @@
       "old": "lebih lama"
     },
     "sceneFonts": "Pada layar ini",
+    "favoriteFonts": "Favorit",
     "availableFonts": "Font yang tersedia",
+    "loadMore": "Telusuri font lainnya",
+    "loadingMore": "Memuat…",
+    "searchForMore": "Gunakan pencarian untuk font lainnya",
+    "addToFavorites": "Seret ke favorit",
+    "removeFromFavorites": "Hapus dari favorit",
+    "searchResults": "Hasil pencarian",
+    "moreResults": "+{{count}} lainnya, terus mengetik untuk mempersempit",
+    "didYouMean": "Mungkin maksud Anda…",
     "empty": "Tidak ada font yang ditemukan",
-    "topPicksTip": "",
-    "resetTopPicks": ""
+    "searching": "Mencari…",
+    "topPicksTip": "Seret font untuk menyematkannya",
+    "resetTopPicks": "Setel ulang ke pilihan utama bawaan"
   },
   "userList": {
     "empty": "Tidak ada pengguna yang ditemukan",
@@ -785,16 +842,5 @@
     "spacebar": "Spasi",
     "delete": "Hapus",
     "mmb": "Roda gulir"
-  },
-  "promoBanner": {
-    "presentations": "Presentasi",
-    "mcp": "Gambar via AI",
-    "comments": "Beri komentar",
-    "teams": "Kerja tim",
-    "voiceChat": "Obrolan suara",
-    "withExcalidrawPlus": "di Excalidraw+",
-    "excalidrawPlusMcp": "Excalidraw+ MCP",
-    "cli": "Excalidraw CLI",
-    "cliTagline": "bagi manusia & AI"
   }
 }

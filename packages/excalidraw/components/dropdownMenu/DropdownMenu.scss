@@ -218,6 +218,12 @@
       height: 2rem;
       justify-content: space-between;
 
+      // when the row is tight, the label gets ellipsified instead
+      .RadioGroup {
+        flex-shrink: 0;
+        white-space: nowrap;
+      }
+
       @media screen and (min-width: 1921px) {
         height: 2.25rem;
       }
