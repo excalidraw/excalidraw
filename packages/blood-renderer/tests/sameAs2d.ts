@@ -181,8 +181,7 @@ const CHANGES: Record<string, Change> = {
   panning: { appState: (by) => ({ scrollX: by * 41.3, scrollY: by * 17.6 }) },
   "zooming in and back": { appState: (by) => ({ zoom: by < 1 ? 1 + by : 1 }) },
   "turning on the grid": { appState: () => ({ gridModeEnabled: true }) },
-  // without links: the 2D canvas puts their signs on a light box there
-  "turning on the dark theme": { appState: () => ({ theme: "dark" }), element: () => ({ link: null }) }, // prettier-ignore
+  "turning on the dark theme": { appState: () => ({ theme: "dark" }) },
   "turning off the cutting of frames": { appState: () => ({ frameRendering: { ...FRAMES, clip: false } }) }, // prettier-ignore
   "hiding frames": { appState: () => ({ frameRendering: { ...FRAMES, enabled: false } }) }, // prettier-ignore
   "taking it out of its frame": { element: () => ({ frameId: null }) },
