@@ -60,5 +60,5 @@ These files say what elements look like: their outlines, fills, arrowheads, and 
 - The npm package doesn't include the module.
 - `@excalidraw/renderer` is private. It is to be published once the 2D canvas renderer has moved into it too.
 - CI doesn't build the module.
-- PNG files with 16 bits a channel can't become textures, at least in the browser of the tests. `painter.ts` paints them, and there is an error in the console.
+- PNG files with 16 bits a channel can't become textures on the software graphics card of the tests: `painter.ts` paints them, and there is an error in the console. They work on a real one (tried on NVIDIA).
 - Not tried: Firefox, Safari, phones, live collaboration, and more than one editor on a page.

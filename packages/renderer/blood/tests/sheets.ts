@@ -425,7 +425,7 @@ export const SHEETS: Record<string, Sheet> = {
       { name: "small text", make: one("text", text("The quick brown fox", { fontSize: 11, width: 110, height: 14 })) }, // prettier-ignore
       { name: "pale text", make: one("text", text("half there", { opacity: 50, strokeColor: "#e03131" })) }, // prettier-ignore
       { name: "emoji and accents", make: one("text", text("😀👍🏽 Ắg̣̃", { fontSize: 28, width: 120, height: 35 })) }, // prettier-ignore
-      { name: "text from right to left", make: one("text", text("السلام عليكم 12", { width: 120, textAlign: "right" })) }, // prettier-ignore
+      { name: "text from right to left", make: one("text", text("السلام عليكم 12", { width: 160, textAlign: "right" })) }, // prettier-ignore
       ...turned("text in a box", ({ angle }) => labelled(angle)),
     ],
   },
