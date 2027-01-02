@@ -83,7 +83,11 @@ const open = async (browser: Browser, url: string) => {
   });
   await page.goto(url);
   await page.waitForFunction(() => window.editor);
-  await page.evaluate((files) => {
+  return { page, errors };
+};
+
+export const addFiles = (page: Page) =>
+  page.evaluate((files) => {
     window.editor!.addFiles(
       Object.entries(files).map(([id, svg]) => ({
         id: id as any,
@@ -93,8 +97,6 @@ const open = async (browser: Browser, url: string) => {
       })),
     );
   }, FILES);
-  return { page, errors };
-};
 
 /** What the page shows, once it stays the same: pictures, fonts and sharper text come later. */
 export const settled = async (page: Page) => {

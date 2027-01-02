@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { RATIO, settled, start } from "./browser";
+import { addFiles, RATIO, settled, start } from "./browser";
 import { CELL, COLUMNS, elementsOf, MIX, SHEETS } from "./sheets";
 
 import type { Editor } from "./browser";
@@ -101,11 +101,15 @@ const expectTheSame = async (
 
 beforeAll(async () => {
   editors = await start();
-  // loads the fonts
-  const scene = { elements: elementsOf(SHEETS.text), appState: {} };
   await Promise.all(
     [editors.in2d, editors.inBlood].map(async (editor) => {
-      await show(editor, scene);
+      // loads the fonts
+      await show(editor, { elements: elementsOf(SHEETS.text), appState: {} });
+      await settled(editor.page);
+      // Loads the images. Without the elements being there first, that starts up to half a second later, and looks settled.
+      const pictures = elementsOf(SHEETS["images, links and notes"]);
+      await show(editor, { elements: pictures, appState: {} });
+      await addFiles(editor.page);
       await settled(editor.page);
     }),
   );
