@@ -65,6 +65,10 @@ type InteractiveCanvasProps = {
     DOMAttributes<HTMLCanvasElement>["onPointerCancel"],
     undefined
   >;
+  onLostPointerCapture: Exclude<
+    DOMAttributes<HTMLCanvasElement>["onLostPointerCapture"],
+    undefined
+  >;
   onTouchMove: Exclude<
     DOMAttributes<HTMLCanvasElement>["onTouchMove"],
     undefined
@@ -223,6 +227,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       onPointerMove={props.onPointerMove}
       onPointerUp={props.onPointerUp}
       onPointerCancel={props.onPointerCancel}
+      onLostPointerCapture={props.onLostPointerCapture}
       onTouchMove={props.onTouchMove}
       onPointerDown={props.onPointerDown}
       onDoubleClick={

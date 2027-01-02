@@ -493,6 +493,7 @@ const gesture: Gesture = {
   initialDistance: null,
   initialScale: null,
 };
+const gesturePointerTypes = new Map<number, string>();
 
 class App extends React.Component<AppProps, AppState> {
   canvas: AppClassProperties["canvas"];
@@ -2789,6 +2790,9 @@ class App extends React.Component<AppProps, AppState> {
                             onPointerMove={this.handleCanvasPointerMove}
                             onPointerUp={this.handleCanvasPointerUp}
                             onPointerCancel={this.handleCanvasPointerCancel}
+                            onLostPointerCapture={
+                              this.handleCanvasLostPointerCapture
+                            }
                             onTouchMove={this.contextMenu.handleTouchMove}
                             onPointerDown={this.handleCanvasPointerDown}
                             onDoubleClick={this.handleCanvasDoubleClick}
@@ -3333,7 +3337,17 @@ class App extends React.Component<AppProps, AppState> {
 
   // Lifecycle
 
+  private resetGesture = () => {
+    gesture.pointers.clear();
+    gesturePointerTypes.clear();
+    gesture.lastCenter = null;
+    gesture.initialDistance = null;
+    gesture.initialScale = null;
+  };
+
   private onBlur = withBatchedUpdates(() => {
+    this.maybeCleanupAfterMissingPointerUp(null);
+    this.resetGesture();
     this.pan.setSpaceHeld(false);
     this.modifiers.reset();
     this.setState({
@@ -3429,10 +3443,7 @@ class App extends React.Component<AppProps, AppState> {
     isDraggingScrollBar = false;
     this.host.setPointerUp(null);
 
-    gesture.pointers.clear();
-    gesture.lastCenter = null;
-    gesture.initialDistance = null;
-    gesture.initialScale = null;
+    this.resetGesture();
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -4082,6 +4093,8 @@ class App extends React.Component<AppProps, AppState> {
     this.iframeElementSrcCache.clear();
     this.resizeObserver?.disconnect();
     this.unmounted = true;
+    this.pan.end();
+    this.resetGesture();
     this.text.destroy();
     this.viewport.destroy();
     this.removeEventListeners();
@@ -4160,14 +4173,17 @@ class App extends React.Component<AppProps, AppState> {
         this.disableEvent,
         false,
       ),
+      addEventListener(this.ownerWindow, EVENT.POINTER_UP, this.removePointer, {
+        passive: false,
+      }), // #3553
       addEventListener(
-        this.ownerDocument,
-        EVENT.POINTER_UP,
+        this.ownerWindow,
+        EVENT.POINTER_CANCEL,
         this.removePointer,
         {
           passive: false,
         },
-      ), // #3553
+      ),
       addEventListener(
         this.ownerDocument.fonts,
         "loadingdone",
@@ -4179,6 +4195,7 @@ class App extends React.Component<AppProps, AppState> {
         EVENT.FOCUS,
         () => {
           this.maybeCleanupAfterMissingPointerUp(null);
+          this.resetGesture();
           // browsers (chrome?) tend to free up memory a lot, which results
           // in canvas context being cleared. Thus re-render on focus.
           this.triggerRender(true);
@@ -4754,7 +4771,7 @@ class App extends React.Component<AppProps, AppState> {
         ),
       });
     } else {
-      gesture.pointers.clear();
+      this.resetGesture();
     }
   };
 
@@ -4874,6 +4891,7 @@ class App extends React.Component<AppProps, AppState> {
 
     const wasMultiTouchGesture = gesture.pointers.size >= 2;
     gesture.pointers.delete(event.pointerId);
+    gesturePointerTypes.delete(event.pointerId);
 
     // the multi-touch viewport gesture just disengaged: release the
     // rubberband that was withheld while it was active
@@ -7827,6 +7845,18 @@ class App extends React.Component<AppProps, AppState> {
     }
 
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
+    if (event.pointerType !== "touch") {
+      // Only touch inputs can hold multiple simultaneous canvas pointers;
+      // any leftover mouse/pen pointer indicates a missed pointerup (e.g.
+      // stylus driver change or proximity loss) and would otherwise wedge
+      // `gesture.pointers.size > 1`.
+      for (const [id, type] of gesturePointerTypes) {
+        if (type !== "touch") {
+          gesture.pointers.delete(id);
+          gesturePointerTypes.delete(id);
+        }
+      }
+    }
     // laser pointer is a presentation aid, not an edit — using it while
     // following someone shouldn't break follow
     if (this.state.activeTool.type !== "laser") {
@@ -8216,6 +8246,16 @@ class App extends React.Component<AppProps, AppState> {
     this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
   };
 
+  private handleCanvasLostPointerCapture = (
+    event: React.PointerEvent<HTMLCanvasElement>,
+  ) => {
+    if (!gesture.pointers.has(event.pointerId)) {
+      return;
+    }
+    this.removePointer(event);
+    this.maybeCleanupAfterMissingPointerUp(event.nativeEvent);
+  };
+
   private handleCanvasPointerUp = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
@@ -8286,6 +8326,7 @@ class App extends React.Component<AppProps, AppState> {
       x: event.clientX,
       y: event.clientY,
     });
+    gesturePointerTypes.set(event.pointerId, event.pointerType);
 
     if (gesture.pointers.size === 2) {
       gesture.lastCenter = getCenter(gesture.pointers);
