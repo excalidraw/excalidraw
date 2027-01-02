@@ -339,6 +339,7 @@
   "toolBar": {
     "selection": "Selection",
     "lasso": "Lasso selection",
+    "generate": "Generate",
     "image": "Insert image",
     "rectangle": "Rectangle",
     "diamond": "Diamond",

@@ -227,7 +227,7 @@ const ExtraToolsDropdown = ({
           </DropdownMenu.Item>
         )}
         <div style={{ margin: "6px 0", fontSize: 14, fontWeight: 600 }}>
-          Generate
+          {t("toolBar.generate")}
         </div>
         {app.props.aiEnabled !== false && <TTDDialogTriggerTunnel.Out />}
         <DropdownMenu.Item
