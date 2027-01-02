@@ -3684,6 +3684,7 @@ class App extends React.Component<AppProps, AppState> {
         ...getDefaultAppState(this.ownerWindow),
         isLoading: opts?.resetLoadingState ? false : state.isLoading,
         theme: this.state.theme,
+        gpuRenderingEnabled: this.state.gpuRenderingEnabled,
       }));
       this.resetStore();
       this.resetHistory();

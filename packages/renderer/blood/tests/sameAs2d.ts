@@ -337,6 +337,25 @@ describe("when Blood can't draw", () => {
     await page.close();
   });
 
+  it("turning GPU rendering off and on again gives Blood another try", async () => {
+    const editor = await editors.another();
+    const { page } = editor;
+    await page.setViewportSize(editors.in2d.page.viewportSize()!);
+    await show(editor, scene());
+    await page.waitForFunction(() => window.blood);
+    await page.evaluate(() => (window.blood as any).gpu.device.destroy());
+    await page.waitForFunction(() => !document.querySelector("canvas.blood"));
+    for (const gpuRenderingEnabled of [false, true]) {
+      const { elements, appState } = scene(9);
+      await show(editor, {
+        elements,
+        appState: { ...appState, gpuRenderingEnabled },
+      });
+    }
+    await page.waitForFunction(() => document.querySelector("canvas.blood"));
+    await page.close();
+  });
+
   it("Blood goes on after the editor was hidden", async () => {
     const editor = await editors.another();
     await show(editor, scene());

@@ -223,6 +223,8 @@ export type StaticCanvasAppState = Readonly<
     gridSize: AppState["gridSize"];
     gridStep: AppState["gridStep"];
     frameRendering: AppState["frameRendering"];
+    gpuRenderingEnabled: AppState["gpuRenderingEnabled"];
+    isLoading: AppState["isLoading"];
     currentHoveredFontFamily: AppState["currentHoveredFontFamily"];
     hoveredElementIds: AppState["hoveredElementIds"];
     // Cropping
@@ -448,6 +450,11 @@ export interface AppState extends ElementsState {
   } | null;
   zenModeEnabled: boolean;
   minimapEnabled: boolean;
+  /**
+   * user preference whether the canvas may be drawn with WebGPU. Where that
+   * isn't possible it's drawn in 2D either way.
+   */
+  gpuRenderingEnabled: boolean;
   gridStep: number;
 
   fileHandle: FileSystemFileHandle | null;

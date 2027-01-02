@@ -1,12 +1,12 @@
 # Blood renderer
 
-An experiment: the static canvas drawn by a WASM module written in [Blood](https://github.com/anomalyco/blood) and by WebGPU. The rest of the editor stays as it is. It is off by default.
+The static canvas drawn by a WASM module written in [Blood](https://github.com/anomalyco/blood) and by WebGPU. The rest of the editor stays as it is.
 
-## Try it
+It is on by default. Users turn it off with "GPU rendering" in the preferences menu, which only browsers with WebGPU have, and hosts with `initialData={{ appState: { gpuRenderingEnabled: false } }}`. Chromium on Linux needs `--enable-unsafe-webgpu`, and with NVIDIA also `--disable-gpu-sandbox`.
 
-`pnpm start`, then open the app with `?blood`. Chromium on Linux needs `--enable-unsafe-webgpu`, and with NVIDIA also `--disable-gpu-sandbox`.
+Without WebGPU, before the module is loaded and after an error, the 2D canvas draws as always. After an error it does so until the editor is opened again, or GPU rendering is turned off and on.
 
-Other hosts set `window.EXCALIDRAW_BLOOD = true`. Without it nothing is loaded. The module is a part of the `@excalidraw/excalidraw` package, and bundlers find it by themselves: there is nothing to copy (tried with Vite 8 and Next 16, in development and production). The development server of older versions of Vite loses the file, and the 2D canvas draws there. Without WebGPU, before the module is loaded and after an error, the 2D canvas draws as always. After an error it does so until the editor is opened again.
+The module is a part of the `@excalidraw/excalidraw` package, and bundlers find it by themselves: there is nothing to copy (tried with Vite 8 and Next 16, in development and production). The development server of older versions of Vite loses the file, and the 2D canvas draws there.
 
 `window.EXCALIDRAW_BLOOD_DEBUG = true` keeps the renderer at `window.blood`, with the times of the last frame in `window.blood.stats`.
 

@@ -172,6 +172,8 @@ const getRelevantAppStateProps = (appState: AppState): StaticCanvasAppState => {
     gridSize: appState.gridSize,
     gridStep: appState.gridStep,
     frameRendering: appState.frameRendering,
+    gpuRenderingEnabled: appState.gpuRenderingEnabled,
+    isLoading: appState.isLoading,
     selectedElementIds: appState.selectedElementIds,
     frameToHighlight: appState.frameToHighlight,
     editingGroupId: appState.editingGroupId,

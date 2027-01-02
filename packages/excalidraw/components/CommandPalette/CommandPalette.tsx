@@ -410,6 +410,7 @@ function CommandPaletteInner({
         actionManager.actions.viewMode,
         actionManager.actions.gridMode,
         actionManager.actions.minimap,
+        actionManager.actions.gpuRendering,
         actionManager.actions.objectsSnapMode,
         actionManager.actions.showHints,
         actionManager.actions.toggleShortcuts,

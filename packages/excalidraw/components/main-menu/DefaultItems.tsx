@@ -16,6 +16,7 @@ import {
   actionToggleSearchMenu,
   actionToggleShowHints,
   actionToggleMinimap,
+  actionToggleGpuRendering,
   actionToggleStats,
   actionToggleTheme,
   actionToggleZenMode,
@@ -636,6 +637,26 @@ const PreferencesToggleMinimapItem = () => {
   );
 };
 
+const PreferencesToggleGpuRenderingItem = () => {
+  const { t } = useI18n();
+  const actionManager = useExcalidrawActionManager();
+  const appState = useUIAppState();
+  if (!actionManager.isActionEnabled(actionToggleGpuRendering)) {
+    return null;
+  }
+  return (
+    <DropdownMenuItemCheckbox
+      checked={appState.gpuRenderingEnabled}
+      onSelect={(event) => {
+        actionManager.executeAction(actionToggleGpuRendering);
+        event.preventDefault();
+      }}
+    >
+      {t("labels.gpuRendering")}
+    </DropdownMenuItemCheckbox>
+  );
+};
+
 const PreferencesToggleElementPropertiesItem = () => {
   const { t } = useI18n();
   const actionManager = useExcalidrawActionManager();
@@ -682,6 +703,7 @@ export const Preferences = ({
             <PreferencesToggleArrowBindingItem />
             <PreferencesToggleMidpointSnappingItem />
             <PreferencesToggleShowHintsItem />
+            <PreferencesToggleGpuRenderingItem />
           </>
         )}
         {additionalItems}
@@ -701,6 +723,7 @@ Preferences.ToggleGridMode = PreferencesToggleGridModeItem;
 Preferences.ToggleZenMode = PreferencesToggleZenModeItem;
 Preferences.ToggleViewMode = PreferencesToggleViewModeItem;
 Preferences.ToggleMinimap = PreferencesToggleMinimapItem;
+Preferences.ToggleGpuRendering = PreferencesToggleGpuRenderingItem;
 Preferences.ToggleElementProperties = PreferencesToggleElementPropertiesItem;
 
 Preferences.displayName = "Preferences";

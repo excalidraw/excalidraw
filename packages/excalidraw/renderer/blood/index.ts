@@ -9,21 +9,32 @@ const isReady = (
   scene: BloodScene | Loading | null | undefined,
 ): scene is BloodScene => !!scene && !("isLoading" in scene);
 
+/** Browsers only have it on secure pages. That there is a graphics card for it turns out later. */
+export const hasWebGPU = (ownerWindow: Window) =>
+  !!(ownerWindow.navigator as Navigator & { gpu?: unknown }).gpu;
+
 /**
- * `window.EXCALIDRAW_BLOOD` turns it on. Without it nothing of this is loaded.
  * `window.EXCALIDRAW_BLOOD_DEBUG` keeps the renderer at `window.blood`, and lets it use a graphics card that is slow.
  * One renderer for each static canvas; null when it can't be used.
  */
 const scenes = new WeakMap<HTMLCanvasElement, BloodScene | Loading | null>();
 
-/** Draws the scene if the Blood renderer is there. False: draw it as before. */
+/**
+ * Draws the scene with the Blood renderer, which is loaded when it's first needed. False: draw it in 2D, for it isn't there
+ * yet, or can't be.
+ */
 export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
   // Exports also run where there is no window.
   if (config.renderConfig.isExporting || typeof window === "undefined") {
     return false;
   }
-  const { canvas } = config;
-  if (!window.EXCALIDRAW_BLOOD || !canvas?.classList.contains("static")) {
+  const { canvas, appState } = config;
+  if (!canvas?.classList.contains("static")) {
+    return false;
+  }
+  if (!appState.gpuRenderingEnabled) {
+    // After an error, turning it off and on again is also how to have another try.
+    dropBlood(canvas);
     return false;
   }
   let scene = scenes.get(canvas);
@@ -32,6 +43,13 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
     scene = undefined;
   }
   if (scene === undefined) {
+    // what the user prefers isn't known before the scene is there
+    if (
+      appState.isLoading ||
+      !hasWebGPU(canvas.ownerDocument.defaultView ?? window)
+    ) {
+      return false;
+    }
     const loading = { isLoading: true } as const;
     scenes.set(canvas, loading);
     import("./bloodScene")
