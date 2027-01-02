@@ -1,7 +1,7 @@
 {
   "labels": {
     "signUp": "Daftar",
-    "signIn": "Daftar",
+    "signIn": "Masuk",
     "upgrade": "Tingkatkan",
     "tryExcalidrawPlus": "Coba Excalidraw+",
     "plusFreeTrial": "Gratis 14 hari",
@@ -204,7 +204,7 @@
     "shapeSwitch": "Keputusan",
     "preferences": "Preferensi",
     "preferences_toolLock": "Kunci alat",
-    "boxSelectionMode": "Pilih pada",
+    "boxSelectionMode": "Pilih jika",
     "boxSelectionContain": "Cakup penuh",
     "boxSelectionOverlap": "Tumpang tindih",
     "arrowBinding": "Pengikatan anak panah",

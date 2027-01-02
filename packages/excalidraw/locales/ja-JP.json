@@ -204,7 +204,7 @@
     "shapeSwitch": "図形形状を変更",
     "preferences": "環境設定",
     "preferences_toolLock": "ツールの固定",
-    "boxSelectionMode": "範囲選択の条件",
+    "boxSelectionMode": "範囲選択条件",
     "boxSelectionContain": "全体を囲む",
     "boxSelectionOverlap": "一部重なる",
     "arrowBinding": "矢印の結合",
