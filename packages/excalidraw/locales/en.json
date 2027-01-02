@@ -587,6 +587,7 @@
     "title": {
       "exportToPng": "Export to PNG",
       "exportToSvg": "Export to SVG",
+      "exportToPdf": "Export to PDF",
       "copyPngToClipboard": "Copy PNG to clipboard",
       "copySvgToClipboard": "Copy SVG to clipboard"
     },

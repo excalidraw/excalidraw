@@ -390,7 +390,7 @@ export interface AppState extends ElementsState {
   exportBackground: boolean;
   exportEmbedScene: boolean;
   /** file type last picked in the image export dialog */
-  exportFileType: "png" | "svg";
+  exportFileType: "png" | "svg" | "pdf";
   exportWithDarkMode: boolean;
   exportScale: number;
   currentItemStickynoteStrokeColor: string;

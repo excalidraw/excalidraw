@@ -194,6 +194,23 @@ export const exportCanvas = async (
     }
   }
 
+  if (type === "pdf") {
+    return fileSave(
+      exportScene({
+        type: "pdf",
+        data: { elements, appState, files },
+        config: { ...config, environment: renderEnvironment },
+      }),
+      {
+        description: "Export to PDF",
+        name,
+        extension: "pdf",
+        mimeTypes: [MIME_TYPES.pdf],
+        fileHandle,
+      },
+    );
+  }
+
   const pngOptions = {
     type: "png" as const,
     data: { elements, appState, files },

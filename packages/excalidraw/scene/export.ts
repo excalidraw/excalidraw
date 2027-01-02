@@ -80,6 +80,7 @@ import {
   copyToClipboard,
 } from "../clipboard";
 
+import { canvasToPdf } from "./pdf";
 import { isPngSizeSupported, renderTiledPng, shouldTilePng } from "./tiledPng";
 
 import type { FontResolvers } from "../fonts";
@@ -882,6 +883,7 @@ const configExportDimension = async ({
     exportWidth,
     exportHeight,
     exportScale,
+    scale,
     x,
     y,
     elementsForRender,
@@ -913,6 +915,7 @@ const prepareCanvasExport = async (
     exportWidth,
     exportHeight,
     exportScale,
+    scale,
     x,
     y,
     elementsForRender,
@@ -989,6 +992,7 @@ const prepareCanvasExport = async (
     scene,
     width: Math.max(1, Math.round(exportWidth)),
     height: Math.max(1, Math.round(exportHeight)),
+    scale,
   };
 };
 
@@ -1505,10 +1509,13 @@ type ExportToJpegConfig = ExportSceneConfig & {
   quality?: number;
 };
 
+type ExportToPdfConfig = ExportSceneConfig;
+
 const exportToBlob = async (
   opts: { data: ExportSceneData } & (
     | { type: "png"; config?: ExportToPngConfig }
     | { type: "jpeg"; config?: ExportToJpegConfig }
+    | { type: "pdf"; config?: ExportToPdfConfig }
   ),
   destination?: "clipboard",
 ): Promise<Blob> => {
@@ -1530,6 +1537,9 @@ const exportToBlob = async (
       MIME_TYPES.jpg,
       opts.config?.quality || 0.92,
     );
+  }
+  if (opts.type === "pdf") {
+    return canvasToPdf(renderExportCanvas(prepared), { scale: prepared.scale });
   }
 
   if (destination === "clipboard" && !fitsPngClipboard(prepared)) {
@@ -1564,19 +1574,20 @@ export type ExportSceneOptions = { data: ExportSceneData } & (
   | { type: "canvas"; config?: ExportSceneConfig }
   | { type: "png"; config?: ExportToPngConfig }
   | { type: "jpeg"; config?: ExportToJpegConfig }
+  | { type: "pdf"; config?: ExportToPdfConfig }
   | { type: "svg"; config?: ExportToSvgConfig }
 );
 
 /**
- * Exports the scene to a canvas, a PNG or JPEG blob, or an SVG element.
+ * Exports the scene to a canvas, a PNG/JPEG/PDF blob, or an SVG element.
  * For large drawings, request `type: "png"` directly. It renders in tiles
- * when needed. Canvas and JPEG outputs require a full-size canvas.
+ * when needed. Canvas, JPEG, and PDF outputs require a full-size canvas.
  */
 export function exportScene(
   opts: Extract<ExportSceneOptions, { type: "canvas" }>,
 ): Promise<HTMLCanvasElement>;
 export function exportScene(
-  opts: Extract<ExportSceneOptions, { type: "png" | "jpeg" }>,
+  opts: Extract<ExportSceneOptions, { type: "png" | "jpeg" | "pdf" }>,
 ): Promise<Blob>;
 export function exportScene(
   opts: Extract<ExportSceneOptions, { type: "svg" }>,
@@ -1592,6 +1603,7 @@ export function exportScene(
       return prepareCanvasExport(opts).then(renderExportCanvas);
     case "png":
     case "jpeg":
+    case "pdf":
       return exportToBlob(opts);
     case "svg":
       return exportToSvg(opts);
