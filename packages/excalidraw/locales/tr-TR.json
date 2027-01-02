@@ -205,13 +205,13 @@
     "preferences": "Tercihler",
     "preferences_toolLock": "Aracı Kilitle",
     "boxSelectionMode": "Seçim koşulu",
-    "boxSelectionContain": "Tamamını kapsama",
+    "boxSelectionContain": "Kapsama",
     "boxSelectionOverlap": "Örtüşme",
     "arrowBinding": "Ok bağlama",
     "midpointSnapping": "Orta noktalara hizala",
     "showHints": "Araç çubuğu ipuçları",
     "inputDevice": "Giriş aygıtı",
-    "inputDeviceTrackpad": "Dokunmatik yüzey",
+    "inputDeviceTrackpad": "Trackpad",
     "inputDeviceMouse": "Fare"
   },
   "elementLink": {
