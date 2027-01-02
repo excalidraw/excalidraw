@@ -211,6 +211,52 @@ describe("exportScene: png & jpeg", () => {
 });
 
 describe("exportScene: svg", () => {
+  it("keeps an unpadded straight line visible in SVG", async () => {
+    for (const [width, height] of [
+      [200, 0],
+      [0, 200],
+    ]) {
+      const line = API.createElement({
+        type: "line",
+        width,
+        height,
+        roughness: 0,
+        points: [pointFrom(0, 0), pointFrom(width, height)],
+      });
+      const svg = await utils.exportScene({
+        type: "svg",
+        data: { elements: [line] },
+        config: { padding: 0 },
+      });
+      expect(svg.getAttribute("viewBox")).toBe(
+        `0 0 ${width || 1} ${height || 1}`,
+      );
+    }
+  });
+
+  it("preserves short lines sized by their flat axis", async () => {
+    for (const [width, height] of [
+      [20, 0],
+      [0, 20],
+    ]) {
+      const line = API.createElement({
+        type: "line",
+        width,
+        height,
+        roughness: 0,
+        points: [pointFrom(0, 0), pointFrom(width, height)],
+      });
+      const svg = await utils.exportScene({
+        type: "svg",
+        data: { elements: [line] },
+        config: width ? { height: 100 } : { width: 100 },
+      });
+      expect(svg.getAttribute("viewBox")).toBe(
+        width ? "0 0 40 100" : "0 0 100 40",
+      );
+    }
+  });
+
   it("with default arguments", async () => {
     const svg = await utils.exportScene({
       type: "svg",
