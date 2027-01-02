@@ -1,0 +1,71 @@
+name: Blood module
+
+# Builds the module of the Blood renderer and compares it with the one in git.
+# That one is what releases and deploys use, so they don't build it. Don't make
+# it a required check: a pull request without a change to the module would wait
+# for it forever.
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/build-blood-module.yml
+      - packages/renderer/blood/**
+      - "!packages/renderer/blood/tests/**"
+      - "!packages/renderer/blood/README.md"
+      - packages/excalidraw/renderer/blood/renderer.wasm
+  push:
+    branches: master
+    paths: *paths
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Built from its code
+    runs-on: ubuntu-24.04
+    # for its clang 19.1.7: with Ubuntu's 19.1.1 another byte comes out
+    container: debian:12.12-slim
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Look for one built from the same code
+        id: built
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: built
+          key: blood-module-${{ hashFiles('.github/workflows/build-blood-module.yml', 'packages/renderer/blood/**/*.blood', 'packages/renderer/blood/package.lock', 'packages/renderer/blood/build.sh') }}
+      - name: Setup Node.js
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.x
+      - name: Install the compilers
+        if: steps.built.outputs.cache-hit != 'true'
+        env:
+          BLOOD: https://github.com/anomalyco/blood/releases/download/v0.0.19/blood-0.0.19-linux-x86_64.tar.gz
+          BLOOD_SHA256: 1ed9c1a22f26a5de04901a0cd2ac4e5dc86fc74dc1151231d30cc01f88a1b9c8
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates clang-19 curl lld-19
+          npm install --global --ignore-scripts binaryen@134.0.0
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/blood.tar.gz" "$BLOOD"
+          echo "$BLOOD_SHA256  $RUNNER_TEMP/blood.tar.gz" | sha256sum --check
+          mkdir "$RUNNER_TEMP/blood"
+          tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
+          dirname "$(find "$RUNNER_TEMP/blood" -name blood -type f -perm -u+x | head -n 1)" >> "$GITHUB_PATH"
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+      - name: Build
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          mkdir built
+          OUT="$PWD/built" packages/renderer/blood/build.sh
+      - name: Compare
+        run: |
+          if ! cmp built/renderer.wasm packages/excalidraw/renderer/blood/renderer.wasm; then
+            echo "::error::renderer.wasm isn't what its code makes. Run packages/renderer/blood/build.sh and commit it."
+            exit 1
+          fi

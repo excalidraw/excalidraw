@@ -19,7 +19,7 @@ packages/renderer/blood/build.sh        # -> packages/excalidraw/renderer/blood/
 packages/renderer/blood/build.sh check  # only looks for errors
 ```
 
-`build.sh` needs Blood 0.0.19, clang, lld and wasm-opt. What it makes is committed, so nobody needs any of this to work on the editor.
+`build.sh` needs Blood 0.0.19, clang 19.1.7, lld 19 and wasm-opt from binaryen 134. What it makes is committed, so nobody needs any of this to work on the editor, and neither do releases and deploys. When the code of the module changes, CI builds it and fails if the committed file isn't the same, see `.github/workflows/build-blood-module.yml`.
 
 ## Test
 
@@ -60,6 +60,5 @@ These files say what elements look like: their outlines, fills, arrowheads, and 
 ## Not done
 
 - `@excalidraw/renderer` is private. It is to be published once the 2D canvas renderer has moved into it too.
-- CI doesn't build the module.
 - PNG files with 16 bits a channel can't become textures on the software graphics card of the tests: `painter.ts` paints them, and there is an error in the console. They work on a real one (tried on NVIDIA).
 - Not tried: Safari, phones, tablets, and live collaboration.
