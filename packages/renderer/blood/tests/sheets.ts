@@ -155,8 +155,27 @@ const CURVED = { roundness: { type: 2 } };
 const GREEN = { backgroundColor: "#2f9e44" };
 const NO_OUTLINE = { strokeColor: "transparent", roughness: 0, ...GREEN };
 const PEN = { simulatePressure: true, pressures: [] };
+const EVEN = {
+  ...PEN,
+  strokeWidth: 4,
+  strokeOptions: { variability: "constant", streamline: 0.5 },
+};
+/** Of a pen that knows how hard it is pressed. */
+const pressed = (points: Point[]) => ({
+  simulatePressure: false,
+  pressures: points.map((_, k) => 0.9 - 0.7 * Math.abs(Math.sin(k / 7))),
+  strokeWidth: 4,
+});
+const ZIGZAG = Array.from({ length: 10 }, (_, k): Point => [k * 10, (k % 2) * 50]); // prettier-ignore
+const DOT: Point[] = [[0, 0], [0.0001, 0.0001]]; // prettier-ignore
 
-const PICTURE = { fileId: "png", status: "saved", scale: [1, 1] };
+const PICTURE = { fileId: "picture.png", status: "saved", scale: [1, 1] };
+/** In `images/`, all of the same: one of each format, and a JPEG that says it lies on its side. */
+const PICTURES = ["png", "jpg", "jfif", "gif", "webp", "bmp", "ico", "avif", "svg"].map((type) => `picture.${type}`).concat("sideways.jpg"); // prettier-ignore
+
+const CROP = { x: 20, y: 10, width: 60, height: 40, naturalWidth: 120, naturalHeight: 80 }; // prettier-ignore
+
+const WEDGE = { arc: { start: 0.5, sweep: 2 }, ...GREEN };
 
 /** A box with text in it. */
 const labelled =
@@ -216,6 +235,10 @@ export const SHEETS: Record<string, Sheet> = {
           make: one(kind, { strokeStyle, roughness: 0, angle: 0.3 }),
         })),
         {
+          name: `flat ${kind}`,
+          make: one(kind, { height: 8, fillStyle: "hachure", ...GREEN }),
+        },
+        {
           name: `bold round ${kind}`,
           make: one(kind, { strokeWidth: 4, roughness: 2, ...CORNERS }),
         },
@@ -224,6 +247,16 @@ export const SHEETS: Record<string, Sheet> = {
           make: one(kind, { opacity: 40, angle: 0.3, ...GREEN }),
         },
       ]),
+      // what round corners were before
+      ...[1, 2].map((type) => ({
+        name: `rectangle with round corners of type ${type}`,
+        make: one("rectangle", { roundness: { type }, ...GREEN }),
+      })),
+      { name: "wedge", make: one("ellipse", WEDGE) },
+      {
+        name: "turned wedge, hachure",
+        make: one("ellipse", { ...WEDGE, fillStyle: "hachure", angle: 0.5 }),
+      },
       ...Object.entries(OUTLINES).map(([name, points]) => ({
         name: `${name} with an outline`,
         make: path("line", points, { ...GREEN, polygon: true, angle: 0.5 }),
@@ -267,10 +300,20 @@ export const SHEETS: Record<string, Sheet> = {
   },
   "lines and arrows": {
     cases: [
-      ...HEADS.map((endArrowhead) => ({
-        name: `arrow with ${endArrowhead}`,
-        make: path("arrow", [[0, 0], [45, 45], [100, 20]], { endArrowhead, angle: 0.3, ...CURVED }), // prettier-ignore
-      })),
+      ...HEADS.flatMap((head) => [
+        {
+          name: `arrow with ${head}`,
+          make: path("arrow", [[0, 0], [45, 45], [100, 20]], { endArrowhead: head, angle: 0.3, ...CURVED }), // prettier-ignore
+        },
+        {
+          name: `arrow that is too short for ${head}`,
+          make: path("arrow", [[0, 0], [14, 0]], { endArrowhead: head }), // prettier-ignore
+        },
+        {
+          name: `bold see-through arrow with ${head} at both ends`,
+          make: path("arrow", [[0, 0], [80, 20]], { startArrowhead: head, endArrowhead: head, strokeWidth: 4, opacity: 50 }), // prettier-ignore
+        },
+      ]),
       ...turned(
         "arrow",
         (o) =>
@@ -336,7 +379,20 @@ export const SHEETS: Record<string, Sheet> = {
         (o) =>
         path("freedraw", Array.from({ length: 20 }, (_, k): Point => [k * 5, k * 0.2]), { ...PEN, strokeWidth: 2, ...o }), // prettier-ignore
       ),
-      { name: "dot", make: path("freedraw", [[0, 0], [0.1, 0.1]], { ...PEN, strokeWidth: 4 }) }, // prettier-ignore
+      { name: "dot", make: path("freedraw", DOT, { ...PEN, strokeWidth: 4 }) }, // prettier-ignore
+      ...turned("even wave", (o) =>
+        path("freedraw", wave(40, 100), { ...EVEN, ...o }),
+      ),
+      ...[0, 0.8].map((streamline) => ({
+        name: `even zigzag, streamline ${streamline}`,
+        make: path("freedraw", ZIGZAG, { ...EVEN, strokeOptions: { variability: "constant", streamline } }), // prettier-ignore
+      })),
+      { name: "even dot", make: path("freedraw", DOT, EVEN) },
+      { name: "even stroke there and back", make: path("freedraw", [[0, 0], [60, 0], [0, 0]], EVEN) }, // prettier-ignore
+      ...turned("pressed wave", (o) =>
+        path("freedraw", wave(40, 100), { ...pressed(wave(40, 100)), ...o }),
+      ),
+      ...Object.entries({ "zigzag": ZIGZAG, "dot": DOT, "stroke of two points": [[0, 0], [90, 40]] as Point[], "stroke that has only begun": [[0, 0]] as Point[] }).map(([name, points]) => ({ name: `pressed ${name}`, make: path("freedraw", points, pressed(points)) })), // prettier-ignore
       // only a stroke that ends where it starts has a background
       ...turned("background", (o) =>
         path("freedraw", LOOP, { ...PEN, ...GREEN, strokeWidth: 1, ...o }),
@@ -368,15 +424,24 @@ export const SHEETS: Record<string, Sheet> = {
       })),
       { name: "small text", make: one("text", text("The quick brown fox", { fontSize: 11, width: 110, height: 14 })) }, // prettier-ignore
       { name: "pale text", make: one("text", text("half there", { opacity: 50, strokeColor: "#e03131" })) }, // prettier-ignore
+      { name: "emoji and accents", make: one("text", text("😀👍🏽 Ắg̣̃", { fontSize: 28, width: 120, height: 35 })) }, // prettier-ignore
+      { name: "text from right to left", make: one("text", text("السلام عليكم 12", { width: 120, textAlign: "right" })) }, // prettier-ignore
       ...turned("text in a box", ({ angle }) => labelled(angle)),
     ],
   },
   "images, links and notes": {
     cases: [
       ...turned("picture", (o) => one("image", { ...PICTURE, ...o })), // prettier-ignore
-      { name: "mirrored drawing", make: one("image", { ...PICTURE, fileId: "svg", scale: [-1, 1], angle: 0.5 }) }, // prettier-ignore
-      { name: "cropped picture", make: one("image", { ...PICTURE, crop: { x: 20, y: 20, width: 100, height: 60, naturalWidth: 200, naturalHeight: 120 } }) }, // prettier-ignore
+      ...PICTURES.flatMap((fileId) => [
+        { name: fileId, make: one("image", { ...PICTURE, fileId }) },
+        { name: `${fileId}, mirrored and turned`, make: one("image", { ...PICTURE, fileId, scale: [-1, 1], angle: 0.5 }) }, // prettier-ignore
+      ]),
+      { name: "cropped picture", make: one("image", { ...PICTURE, crop: CROP }) }, // prettier-ignore
+      { name: "cropped picture, upside down", make: one("image", { ...PICTURE, crop: CROP, scale: [1, -1] }) }, // prettier-ignore
       { name: "round picture", make: one("image", { ...PICTURE, ...CORNERS }) }, // prettier-ignore
+      { name: "round see-through picture", make: one("image", { ...PICTURE, ...CORNERS, opacity: 50, angle: 0.5 }) }, // prettier-ignore
+      { name: "embed without a link", make: one("embeddable", GREEN) },
+      { name: "iframe", make: one("iframe") },
       ...turned("linked rectangle", (o) => one("rectangle", { link: "https://example.com", ...o })), // prettier-ignore
       ...turned("linked text", (o) => one("text", text("linked", { width: 60, link: "https://example.com", ...o }))), // prettier-ignore
       ...turned("sticky note", ({ angle }) => one("stickynote", { angle, width: 80, height: 80, backgroundColor: "#ffec99" })), // prettier-ignore
@@ -398,6 +463,21 @@ export const SHEETS: Record<string, Sheet> = {
       { name: "see-through shape", make: framed(one("ellipse", { ...GREEN, opacity: 40 })) }, // prettier-ignore
       { name: "sticky note", make: framed(one("stickynote", { width: 80, height: 80, backgroundColor: "#ffec99" })) }, // prettier-ignore
       { name: "link", make: framed(one("rectangle", { link: "https://example.com", width: 50 })) }, // prettier-ignore
+      // the sign of a link isn't cut off
+      { name: "link that reaches out of it", make: framed(one("rectangle", { link: "https://example.com", width: 72 })) }, // prettier-ignore
+      { name: "wedge", make: framed(one("ellipse", WEDGE)) },
+      { name: "embed", make: framed(one("embeddable", GREEN)) },
+      ...Object.entries({
+        "frame of the magic kind": { type: "magicframe" },
+        "see-through frame": { opacity: 50 },
+      }).map(([name, o]) => ({
+        // prettier-ignore
+        name,
+        make: (at: Parameters<Case["make"]>[0]) =>
+          framed(one("rectangle", GREEN))(at).map((part) =>
+            part.type === "frame" ? { ...part, ...o } : part,
+          ),
+      })),
       { name: "box with a label", make: framed(labelled(0)) },
       { name: "turned box with a label", make: framed(labelled(0.5)) },
       { name: "shape that is all inside", make: framed(one("rectangle", { ...GREEN, width: 30, height: 20 })) }, // prettier-ignore
@@ -436,10 +516,4 @@ export const MIX: Sheet = {
   }).flatMap(([sheet, names]) =>
     SHEETS[sheet].cases.filter(({ name }) => names.includes(name)),
   ),
-};
-
-/** The pictures the images of the sheets show. */
-export const FILES = {
-  png: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">${Array.from({ length: 60 }, (_, k) => `<rect x="${(k % 10) * 20}" y="${Math.floor(k / 10) * 20}" width="20" height="20" fill="${(k + Math.floor(k / 10)) % 2 ? "#228be6" : "#fff3bf"}"/>`).join("")}</svg>`, // prettier-ignore
-  svg: `<svg xmlns="http://www.w3.org/2000/svg" width="110" height="70"><rect width="110" height="70" fill="#d3f9d8"/><circle cx="30" cy="35" r="20" fill="#f03e3e"/><path d="M60 60 L100 10" stroke="#000" stroke-width="4"/></svg>`,
 };

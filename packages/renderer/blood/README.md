@@ -23,7 +23,7 @@ packages/renderer/blood/build.sh check  # only looks for errors
 
 `pnpm test:blood` draws sheets of elements with this renderer and with the 2D canvas and compares them. It also compares what both show after changes, such as turning, dragging and zooming. It takes a few minutes and isn't a part of `pnpm test`. CI runs it when something changes that decides how elements look, see `.github/workflows/test-blood-renderer.yml`.
 
-It needs the browser of Playwright: `pnpm exec playwright install chromium`. Pictures of what differs are in `tests/differences`: the 2D canvas, Blood, and the pixels that count. New cases go into `tests/sheets.ts`.
+It needs the browser of Playwright: `pnpm exec playwright install chromium`. Pictures of what differs are in `tests/differences`: the 2D canvas, Blood, and the pixels that count. New cases go into `tests/sheets.ts`, and pictures for them into `tests/images`.
 
 It tests the `renderer.wasm` that is committed, so build that first after a change to the module.
 
@@ -52,10 +52,13 @@ These files say what elements look like: their outlines, fills, arrowheads, and 
 - Until a zoom ends, curves have corners when it makes them several times as large, and the edges of filled shapes are smoothed less when it makes them less than half as large.
 - Elements that are turned are sharper, and up to half a pixel from where the 2D canvas puts them.
 - Zoomed in so far that the 2D canvas gets blurry, this stays sharp.
+- Photos start at a whole pixel at every zoom. Those on the 2D canvas can be a pixel away from there.
+- A photo that is squeezed much more in one direction than in the other is blurrier.
 
 ## Not done
 
 - The npm package doesn't include the module.
 - `@excalidraw/renderer` is private. It is to be published once the 2D canvas renderer has moved into it too.
 - CI doesn't build the module.
+- PNG files with 16 bits a channel can't become textures, at least in the browser of the tests. `painter.ts` paints them, and there is an error in the console.
 - Not tried: Firefox, Safari, phones, live collaboration, and more than one editor on a page.

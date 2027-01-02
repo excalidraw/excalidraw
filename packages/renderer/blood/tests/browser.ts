@@ -1,11 +1,9 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { chromium } from "playwright";
 import { build, preview } from "vite";
-
-import { FILES } from "./sheets";
 
 import type { Browser, Page } from "playwright";
 
@@ -86,17 +84,27 @@ const open = async (browser: Browser, url: string) => {
   return { page, errors };
 };
 
-export const addFiles = (page: Page) =>
-  page.evaluate((files) => {
+const IMAGES = path.join(HERE, "images");
+const TYPES: Record<string, string> = { svg: "svg+xml", jpg: "jpeg", ico: "x-icon" }; // prettier-ignore
+
+/** Gives the editor the pictures that the images of the sheets show. Their ids are the names of the files. */
+export const addFiles = async (page: Page) => {
+  const files = await Promise.all(
+    (
+      await readdir(IMAGES)
+    ).map(async (id) => {
+      const type = path.extname(id).slice(1);
+      const mimeType = `image/${TYPES[type] ?? type}`;
+      const data = await readFile(path.join(IMAGES, id), "base64");
+      return { id, mimeType, dataURL: `data:${mimeType};base64,${data}` };
+    }),
+  );
+  await page.evaluate((files) => {
     window.editor!.addFiles(
-      Object.entries(files).map(([id, svg]) => ({
-        id: id as any,
-        mimeType: "image/svg+xml",
-        dataURL: `data:image/svg+xml;base64,${btoa(svg)}` as any,
-        created: 1,
-      })),
+      files.map((file) => ({ ...file, created: 1 } as any)),
     );
-  }, FILES);
+  }, files);
+};
 
 /** What the page shows, once it stays the same: pictures, fonts and sharper text come later. */
 export const settled = async (page: Page) => {

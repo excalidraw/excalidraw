@@ -81,8 +81,12 @@ const expectTheSame = async (
         name,
         x: Math.floor((k % COLUMNS) * CELL.width * scale),
         y: Math.floor(Math.floor(k / COLUMNS) * CELL.height * scale),
+        // Photos start at a whole pixel. In 2D they don't at most zooms, and are as blurry and as far off as if they were turned.
         isTurned:
-          isTurned || make({ x: 0, y: 0, id: "" }).some(({ angle }) => angle),
+          isTurned ||
+          make({ x: 0, y: 0, id: "" }).some(
+            ({ type, angle }) => angle || (type === "image" && zoom !== 1),
+          ),
       })),
       cell,
       { width: size.width * RATIO, height: size.height * RATIO },
