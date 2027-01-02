@@ -133,6 +133,42 @@ export class ElementBounds {
     element: ExcalidrawElement,
     elementsMap: ElementsMap,
     nonRotated: boolean = false,
+  ): Bounds {
+    const bounds = ElementBounds.getCachedBounds(
+      element,
+      elementsMap,
+      nonRotated,
+    );
+    if (!isLinearElement(element)) {
+      return bounds;
+    }
+
+    // A selection-only map can omit the label, so cache just the path.
+    const label = getBoundTextElement(element, elementsMap);
+    if (!label) {
+      return bounds;
+    }
+
+    // Both the rotated path and the upright label are in scene coordinates.
+    const { x, y } = LinearElementEditor.getBoundTextElementPosition(
+      nonRotated && element.angle !== 0
+        ? { ...element, angle: 0 as Radians }
+        : element,
+      label,
+      elementsMap,
+    );
+    return [
+      Math.min(bounds[0], x),
+      Math.min(bounds[1], y),
+      Math.max(bounds[2], x + label.width),
+      Math.max(bounds[3], y + label.height),
+    ];
+  }
+
+  private static getCachedBounds(
+    element: ExcalidrawElement,
+    elementsMap: ElementsMap,
+    nonRotated: boolean,
   ) {
     const cachedBounds =
       nonRotated && element.angle !== 0
@@ -203,7 +239,7 @@ export class ElementBounds {
         maxY + element.y,
       ];
     } else if (isLinearElement(element)) {
-      bounds = getLinearElementRotatedBounds(element, cx, cy, elementsMap);
+      bounds = getLinearElementRotatedBounds(element, cx, cy);
     } else if (element.type === "diamond") {
       const [x11, y11] = pointRotateRads(
         pointFrom(cx, y1),
@@ -1254,10 +1290,7 @@ const getLinearElementRotatedBounds = (
   element: ExcalidrawLinearElement,
   cx: number,
   cy: number,
-  elementsMap: ElementsMap,
 ): Bounds => {
-  const boundTextElement = getBoundTextElement(element, elementsMap);
-
   if (element.points.length < 2) {
     const [pointX, pointY] = element.points[0];
     const [x, y] = pointRotateRads(
@@ -1266,22 +1299,7 @@ const getLinearElementRotatedBounds = (
       element.angle,
     );
 
-    let coords: Bounds = [x, y, x, y];
-    if (boundTextElement) {
-      const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
-        element,
-        elementsMap,
-        [x, y, x, y],
-        boundTextElement,
-      );
-      coords = [
-        coordsWithBoundText[0],
-        coordsWithBoundText[1],
-        coordsWithBoundText[2],
-        coordsWithBoundText[3],
-      ];
-    }
-    return coords;
+    return [x, y, x, y];
   }
 
   // first element is always the curve
@@ -1294,23 +1312,7 @@ const getLinearElementRotatedBounds = (
       pointFrom(cx, cy),
       element.angle,
     );
-  const res = getMinMaxXYFromCurvePathOps(ops, transformXY);
-  let coords: Bounds = [res[0], res[1], res[2], res[3]];
-  if (boundTextElement) {
-    const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
-      element,
-      elementsMap,
-      coords,
-      boundTextElement,
-    );
-    coords = [
-      coordsWithBoundText[0],
-      coordsWithBoundText[1],
-      coordsWithBoundText[2],
-      coordsWithBoundText[3],
-    ];
-  }
-  return coords;
+  return getMinMaxXYFromCurvePathOps(ops, transformXY);
 };
 
 export const getElementBounds = (
