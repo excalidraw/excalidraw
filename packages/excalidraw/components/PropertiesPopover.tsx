@@ -95,7 +95,14 @@ export const PropertiesPopover = React.forwardRef<
             onClose();
           }}
         >
-          <Island padding={3} style={style}>
+          <Island
+            padding={3}
+            style={{
+              ...style,
+              maxHeight: "var(--radix-popover-content-available-height)",
+              overflowY: "auto",
+            }}
+          >
             {children}
           </Island>
           <Popover.Arrow
