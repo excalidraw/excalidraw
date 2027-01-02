@@ -891,6 +891,26 @@ describe("binding hit tests", () => {
 });
 
 describe("ellipse outline hit test", () => {
+  it("hits the remaining segment of a zero-width ellipse", () => {
+    const ellipse = API.createElement({
+      type: "ellipse",
+      x: 10,
+      y: 20,
+      width: 0,
+      height: 100,
+      backgroundColor: "transparent",
+    });
+
+    expect(
+      hitElementItself({
+        point: pointFrom<GlobalPoint>(12, 40),
+        element: ellipse,
+        threshold: 3,
+        elementsMap: arrayToMap([ellipse]),
+      }),
+    ).toBe(true);
+  });
+
   it("doesn't hit a transparent ellipse's outline from its center line", () => {
     const ellipse = API.createElement({
       type: "ellipse",

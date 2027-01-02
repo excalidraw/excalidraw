@@ -54,6 +54,10 @@ export const ellipseIncludesPoint = <Point extends GlobalPoint | LocalPoint>(
   ellipse: Ellipse<Point>,
 ) => {
   const { center, halfWidth, halfHeight } = ellipse;
+  if (halfWidth === 0 || halfHeight === 0) {
+    return ellipseDistanceFromPoint(p, ellipse) === 0;
+  }
+
   const normalizedX = (p[0] - center[0]) / halfWidth;
   const normalizedY = (p[1] - center[1]) / halfHeight;
 
@@ -107,6 +111,12 @@ export const ellipseDistanceFromPoint = <
 
   const px = Math.abs(translatedPoint[0]);
   const py = Math.abs(translatedPoint[1]);
+
+  // With one zero radius the outline is a segment. Only the distance
+  // beyond each end contributes along the remaining axis.
+  if (a === 0 || b === 0) {
+    return Math.hypot(Math.max(0, px - a), Math.max(0, py - b));
+  }
 
   let tx = 0.707;
   let ty = 0.707;
