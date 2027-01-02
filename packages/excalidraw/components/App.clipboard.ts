@@ -426,19 +426,24 @@ export class AppClipboard {
       const imageFiles = responses
         .filter((response): response is { file: File } => !!response.file)
         .map((response) => response.file);
-      await this.app.insertImages(imageFiles, sceneX, sceneY);
+      if (imageFiles.length) {
+        await this.app.insertImages(imageFiles, sceneX, sceneY);
+      }
       const error = responses.find((response) => !!response.errorMessage);
       if (error && error.errorMessage) {
         this.app.setState({ errorMessage: error.errorMessage });
       }
-    } else {
-      const textNodes = mixedContent.filter((node) => node.type === "text");
-      if (textNodes.length) {
-        this.addTextFromPaste(
-          textNodes.map((node) => node.value).join("\n\n"),
-          isPlainPaste,
-        );
+      if (imageFiles.length) {
+        return;
       }
+    }
+
+    const textNodes = mixedContent.filter((node) => node.type === "text");
+    if (textNodes.length) {
+      this.addTextFromPaste(
+        textNodes.map((node) => node.value).join("\n\n"),
+        isPlainPaste,
+      );
     }
   }
 
