@@ -2068,7 +2068,8 @@ class App extends React.Component<AppProps, AppState> {
                           src?.type !== "document" ? src?.link ?? "" : undefined
                         }
                         // https://stackoverflow.com/q/18470015
-                        scrolling="no"
+                        // AI-generated frames hold whole documents, so let those scroll
+                        scrolling={isIframeElement(el) ? "auto" : "no"}
                         referrerPolicy={
                           isIframeElement(el)
                             ? "no-referrer"

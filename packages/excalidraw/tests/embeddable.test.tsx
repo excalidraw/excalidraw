@@ -783,3 +783,72 @@ describe("iframe element generation errors", () => {
     });
   });
 });
+
+describe("iframe element scrolling", () => {
+  beforeEach(() => {
+    unmountComponent();
+    mockBoundingClientRect({ width: 1920, height: 1080 });
+  });
+
+  afterEach(() => {
+    restoreOriginalGetBoundingClientRect();
+  });
+
+  it("leaves AI-generated iframe elements scrollable, unlike embeds", async () => {
+    const { container } = await render(
+      <Excalidraw
+        initialData={{
+          elements: [
+            {
+              ...API.createElement({
+                type: "iframe",
+                x: 10,
+                y: 10,
+                width: 300,
+                height: 200,
+              }),
+              customData: {
+                generationData: { status: "done", html: "<p>hi</p>" },
+              },
+            },
+            {
+              ...API.createElement({
+                type: "embeddable",
+                x: 400,
+                y: 10,
+                width: 300,
+                height: 200,
+              }),
+              link: "https://www.youtube.com/watch?v=gkGMXY0wekg",
+            },
+          ],
+        }}
+      />,
+    );
+
+    const iframes = await waitFor(() => {
+      const iframes = Array.from(
+        container.querySelectorAll<HTMLIFrameElement>(
+          "iframe.excalidraw__embeddable",
+        ),
+      );
+      expect(iframes).toHaveLength(2);
+      return iframes;
+    });
+
+    const iframeElement = iframes.find((iframe) =>
+      iframe.src.startsWith("data:text/html"),
+    );
+    const embeddable = iframes.find(
+      (iframe) => !iframe.src.startsWith("data:text/html"),
+    );
+    expect(iframeElement).toBeDefined();
+    expect(embeddable).toBeDefined();
+
+    // the generated document can be taller than the frame, and fullscreen is
+    // the only place where all of it is expected to be reachable
+    expect(iframeElement!.getAttribute("scrolling")).not.toBe("no");
+    // embeds keep their scrollbars hidden
+    expect(embeddable!.getAttribute("scrolling")).toBe("no");
+  });
+});
