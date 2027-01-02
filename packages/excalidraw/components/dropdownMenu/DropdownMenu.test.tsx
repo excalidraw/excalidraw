@@ -26,6 +26,14 @@ describe("Test <DropdownMenu/>", () => {
     });
   });
 
+  it("gives the icon-only main menu trigger an accessible name", async () => {
+    const { container } = await render(<Excalidraw />);
+
+    const trigger = getByTestId(container, "main-menu-trigger");
+    expect(trigger.getAttribute("aria-label")).toBe("Menu");
+    expect(trigger.getAttribute("title")).toBe("Menu");
+  });
+
   it.each([
     ["main menu", '[data-testid="main-menu-trigger"]'],
     ["more tools", ".App-toolbar__extra-tools-trigger"],
