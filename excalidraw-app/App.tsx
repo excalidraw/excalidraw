@@ -317,8 +317,12 @@ const initializeScene = async (opts: {
       }
     } catch (error: any) {
       return {
+        // nothing to replace the current scene with, so keep it (its images
+        // would also be cleaned up as unused otherwise)
         scene: {
+          ...scene,
           appState: {
+            ...scene.appState,
             errorMessage: t("alerts.invalidSceneUrl"),
           },
         },
