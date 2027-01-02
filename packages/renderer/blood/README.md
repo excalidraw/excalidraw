@@ -6,7 +6,7 @@ An experiment: the static canvas drawn by a WASM module written in [Blood](https
 
 `pnpm start`, then open the app with `?blood`. Chromium on Linux needs `--enable-unsafe-webgpu`, and with NVIDIA also `--disable-gpu-sandbox`.
 
-Other hosts set `window.EXCALIDRAW_BLOOD` to where `public/blood/` is served from, with a slash at the end. Without it nothing is loaded. Without WebGPU, before the module is loaded and after a GPU error, the 2D canvas draws as always.
+Other hosts set `window.EXCALIDRAW_BLOOD` to where `public/blood/` is served from, with a slash at the end. Without it nothing is loaded. Without WebGPU, before the module is loaded and after an error, the 2D canvas draws as always. After an error it does so until the editor is opened again.
 
 `window.EXCALIDRAW_BLOOD_DEBUG = true` keeps the renderer at `window.blood`, with the times of the last frame in `window.blood.stats`.
 
@@ -61,4 +61,4 @@ These files say what elements look like: their outlines, fills, arrowheads, and 
 - `@excalidraw/renderer` is private. It is to be published once the 2D canvas renderer has moved into it too.
 - CI doesn't build the module.
 - PNG files with 16 bits a channel can't become textures on the software graphics card of the tests: `painter.ts` paints them, and there is an error in the console. They work on a real one (tried on NVIDIA).
-- Not tried: Firefox, Safari, phones, live collaboration, and more than one editor on a page.
+- Not tried: Safari, phones, tablets, and live collaboration.

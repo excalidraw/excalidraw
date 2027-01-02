@@ -60,6 +60,8 @@ export const start = async () => {
   return {
     in2d,
     inBlood,
+    /** Another page with the Blood renderer, where `init` runs before anything else. */
+    another: (init?: () => void) => open(browsers[1], `${url}?blood`, init),
     stop: async () => {
       await Promise.all(browsers.map((browser) => browser.close()));
       await server.close();
@@ -70,8 +72,11 @@ export const start = async () => {
 
 export type Editor = Awaited<ReturnType<typeof open>>;
 
-const open = async (browser: Browser, url: string) => {
+const open = async (browser: Browser, url: string, init?: () => void) => {
   const page = await browser.newPage({ deviceScaleFactor: RATIO });
+  if (init) {
+    await page.addInitScript(init);
+  }
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {

@@ -200,17 +200,30 @@ export class BloodScene {
     redraw: () => void,
     debug = false,
   ) {
-    const canvas = statics.ownerDocument.createElement("canvas");
+    const document = statics.ownerDocument;
+    // first, for without one the module isn't needed
+    const adapter = await SceneGpu.findAdapter(document.defaultView!, debug);
+    if (!adapter) {
+      return null;
+    }
+    const canvas = document.createElement("canvas");
     canvas.className = "excalidraw__canvas blood";
     canvas.style.pointerEvents = "none";
     const core = await loadCore(base);
-    const gpu = await SceneGpu.open(canvas, core, {
-      anyAdapter: debug,
-    });
-    return gpu ? new BloodScene(statics, canvas, core, gpu, redraw) : null;
+    const gpu = await SceneGpu.open(canvas, core, adapter);
+    return new BloodScene(statics, canvas, core, gpu, redraw);
   }
 
   private painter: Painter;
+  /**
+   * What the module has to be told the next time it draws. It is only called from `draw`, for when it fails there, the 2D
+   * canvas takes over.
+   */
+  private news = {
+    settle: false,
+    repaint: false,
+    textures: new Map<string, number>(),
+  };
   /** embeds, and whether each was known to be good when it was last drawn: then the page covers it, and it has no label */
   private embeds = new Map<number, boolean>();
 
@@ -223,16 +236,15 @@ export class BloodScene {
   ) {
     this.canvas = canvas;
     this.painter = new Painter(gpu.device, canvas.ownerDocument, () => {
-      core.x.rd_repaint(core.h);
+      this.news.repaint = true;
       redraw();
     });
   }
 
   /** Elements that are being turned show the picture they had, turned. Once they rest they get a new one, which is sharper. */
   private settle = debounce(() => {
-    if (this.core.x.rd_settle(this.core.h)) {
-      this.redraw();
-    }
+    this.news.settle = true;
+    this.redraw();
   }, REST);
 
   private words(
@@ -249,6 +261,10 @@ export class BloodScene {
     const { statics } = this;
     const { x, h } = this.core;
     const canvas = this.canvas;
+    if (!statics.width || !statics.height) {
+      // The editor is hidden. WebGPU would see an error in it.
+      return;
+    }
     if (canvas.width !== statics.width || canvas.height !== statics.height) {
       canvas.width = statics.width;
       canvas.height = statics.height;
@@ -271,9 +287,19 @@ export class BloodScene {
     }
     this.stats.send = 0;
     this.stats.moved = this.stats.put = 0;
+    const { news } = this;
+    if (news.settle) {
+      news.settle = false;
+      x.rd_settle(h);
+    }
+    for (const [id, number] of news.textures) {
+      news.textures.delete(id);
+      this.setTexture(id, number);
+    }
     this.sync(config);
     this.sign(config);
-    if (this.painter.unblock(config)) {
+    if (this.painter.unblock(config) || news.repaint) {
+      news.repaint = false;
       x.rd_repaint(h);
     }
     for (const [ix, was] of this.embeds) {
@@ -684,9 +710,7 @@ export class BloodScene {
         this.files.add(id);
         if (entry!.mimeType === "image/svg+xml") {
           // Painted at every size anew, to stay sharp.
-          this.core.lend(this.encoder.encode(id), (p, n) =>
-            x.rd_texture(h, p, n, 0),
-          );
+          this.setTexture(id, 0);
         } else {
           this.addImage(id, image);
         }
@@ -753,11 +777,16 @@ export class BloodScene {
       return 0;
     });
     if (number) {
-      this.core.lend(this.encoder.encode(id), (p, n) =>
-        this.core.x.rd_texture(this.core.h, p, n, number),
-      );
+      this.news.textures.set(id, number);
       this.redraw();
     }
+  }
+
+  /** `number`: 0 for an image that is painted like text. */
+  private setTexture(id: string, number: number) {
+    this.core.lend(this.encoder.encode(id), (p, n) =>
+      this.core.x.rd_texture(this.core.h, p, n, number),
+    );
   }
 
   private isMostlyGone() {

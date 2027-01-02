@@ -4,6 +4,8 @@ import path from "node:path";
 import { addFiles, RATIO, settled, start } from "./browser";
 import { CELL, COLUMNS, elementsOf, MIX, SHEETS } from "./sheets";
 
+import type { Page } from "playwright";
+
 import type { Editor } from "./browser";
 import type { Part, Sheet } from "./sheets";
 
@@ -251,5 +253,104 @@ describe("after", () => {
       );
       expect(x).toBeCloseTo(elements[0].x + 13);
     });
+  });
+});
+
+describe("when Blood can't draw", () => {
+  const scene = (version = 0) => ({
+    elements: elementsOf(SHEETS.shapes).slice(0, COLUMNS),
+    appState: { ...LIGHT, scrollX: version },
+  });
+  const isOn = ({ page }: Editor) =>
+    page.evaluate(() => !!document.querySelector("canvas.blood"));
+
+  const fails = (name: string) => (page: Page) =>
+    page.evaluate((name) => {
+      const { core } = window.blood as any;
+      const fail = () => {
+        throw new WebAssembly.RuntimeError("unreachable");
+      };
+      core.x = { ...core.x, [name]: fail };
+    }, name);
+
+  it.each<{
+    when: string;
+    init?: () => void;
+    act?: (page: Page) => Promise<void>;
+  }>([
+    {
+      when: "the browser has no WebGPU",
+      init: () =>
+        Object.defineProperty(Navigator.prototype, "gpu", { value: undefined }),
+    },
+    {
+      when: "the graphics card is only software, in an older browser",
+      init: () => {
+        Object.defineProperty(window, "EXCALIDRAW_BLOOD_DEBUG", {
+          get: () => false,
+          set: () => {},
+        });
+        const proto = (window as any).GPUAdapter.prototype;
+        Object.defineProperty(proto, "info", { value: {} });
+        Object.defineProperty(proto, "isFallbackAdapter", { value: true });
+      },
+    },
+    {
+      when: "the graphics card is gone",
+      act: (page) =>
+        page.evaluate(() => (window.blood as any).gpu.device.destroy()),
+    },
+    { when: "the module fails in a frame", act: fails("rd_plan") },
+    { when: "the module fails after a while", act: fails("rd_settle") },
+  ])("2D takes over: $when", async ({ init, act }) => {
+    const editor = await editors.another(init);
+    const { page } = editor;
+    await page.setViewportSize(editors.in2d.page.viewportSize()!);
+    await show(editor, scene());
+    if (act) {
+      await page.waitForFunction(() => window.blood);
+      await act(page);
+      // the module is also called once this is over
+      await page.evaluate(() =>
+        window.editor!.updateScene({
+          elements: window.editor!.getSceneElements().map((element) => ({
+            ...element,
+            angle: 0.3 as any,
+            version: element.version + 1,
+          })),
+        }),
+      );
+    }
+    await page.waitForTimeout(500);
+    expect(await isOn(editor)).toBe(false);
+    if (!act) {
+      const files = await page.evaluate(() =>
+        performance.getEntriesByType("resource").map(({ name }) => name),
+      );
+      expect(files.filter((name) => name.endsWith(".wasm"))).toEqual([]);
+    }
+    await Promise.all([editor, editors.in2d].map((e) => show(e, scene(9))));
+    const [a, b] = await Promise.all(
+      [editor, editors.in2d].map(({ page }) => settled(page)),
+    );
+    expect(a.equals(b)).toBe(true);
+    await page.close();
+  });
+
+  it("Blood goes on after the editor was hidden", async () => {
+    const editor = await editors.another();
+    await show(editor, scene());
+    await editor.page.waitForFunction(() => window.blood);
+    for (const display of ["none", ""]) {
+      await editor.page.evaluate((display) => {
+        document.getElementById("root")!.style.display = display;
+      }, display);
+      await editor.page.waitForTimeout(300);
+      await show(editor, scene(9));
+    }
+    await editor.page.waitForTimeout(300);
+    expect(await isOn(editor)).toBe(true);
+    expect(editor.errors).toEqual([]);
+    await editor.page.close();
   });
 });

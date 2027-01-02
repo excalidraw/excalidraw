@@ -309,15 +309,19 @@ const REC = 32;
 const ROW = 64;
 
 export class SceneGpu {
-  /** Null when there is no WebGPU, or only one made of software and `anyAdapter` is false. */
-  static async open(canvas, core, { anyAdapter = false } = {}) {
-    const { gpu } = canvas.ownerDocument.defaultView.navigator;
-    const adapter = await gpu
+  /** Null when there is no WebGPU, or only one made of software and `any` is false. */
+  static async findAdapter({ navigator }, any = false) {
+    const adapter = await navigator.gpu
       ?.requestAdapter({ powerPreference: "high-performance" })
       .catch(() => null);
-    if (!adapter || (adapter.info?.isFallbackAdapter && !anyAdapter)) {
-      return null;
-    }
+    // it was on the adapter itself in older browsers
+    const isSoftware =
+      adapter?.info?.isFallbackAdapter ?? adapter?.isFallbackAdapter;
+    return adapter && (any || !isSoftware) ? adapter : null;
+  }
+
+  /** Fails when the browser can't make the pipeline, so that nothing is shown of it. */
+  static async open(canvas, core, adapter) {
     const most = Math.min(adapter.limits.maxStorageBufferBindingSize, 1 << 30);
     const device = await adapter.requestDevice({
       requiredLimits: {
@@ -328,23 +332,15 @@ export class SceneGpu {
             : adapter.limits.maxBufferSize,
       },
     });
-    return new SceneGpu(canvas, core, device, gpu.getPreferredCanvasFormat());
-  }
-
-  constructor(canvas, core, device, format) {
-    this.canvas = canvas;
-    this.core = core;
-    this.device = device;
-    this.context = canvas.getContext("webgpu");
-    this.format = format;
-    this.context.configure({ device, format, alphaMode: "premultiplied" });
+    const { gpu } = canvas.ownerDocument.defaultView.navigator;
+    const format = gpu.getPreferredCanvasFormat();
     const module = device.createShaderModule({ code: WGSL });
     const over = {
       operation: "add",
       srcFactor: "one",
       dstFactor: "one-minus-src-alpha",
     };
-    this.pipeline = device.createRenderPipeline({
+    const pipeline = await device.createRenderPipelineAsync({
       layout: "auto",
       vertex: { module, entryPoint: "vs" },
       fragment: {
@@ -353,6 +349,17 @@ export class SceneGpu {
         targets: [{ format, blend: { color: over, alpha: over } }],
       },
     });
+    return new SceneGpu(canvas, core, device, format, pipeline);
+  }
+
+  constructor(canvas, core, device, format, pipeline) {
+    this.canvas = canvas;
+    this.core = core;
+    this.device = device;
+    this.context = canvas.getContext("webgpu");
+    this.format = format;
+    this.context.configure({ device, format, alphaMode: "premultiplied" });
+    this.pipeline = pipeline;
     this.camera = device.createBuffer({
       size: 48,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,

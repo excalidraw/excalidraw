@@ -6,9 +6,17 @@ type Grid = {
   bold: number[];
 };
 
+/** TypeScript has no types for WebGPU yet. */
+type WebGPUAdapter = object;
+
 /** Draws the records of the Blood module with WebGPU. */
 export class SceneGpu {
   /** Null when there is no graphics card to be had. */
+  static findAdapter(
+    window: Window,
+    any?: boolean,
+  ): Promise<WebGPUAdapter | null>;
+
   static open(
     canvas: HTMLCanvasElement,
     core: {
@@ -18,8 +26,8 @@ export class SceneGpu {
       alloc(bytes: number): number;
       room(bytes: number): number;
     },
-    options?: { anyAdapter?: boolean },
-  ): Promise<SceneGpu | null>;
+    adapter: WebGPUAdapter,
+  ): Promise<SceneGpu>;
 
   /** The WebGPU device, for which TypeScript has no types yet. */
   device: any;
