@@ -1,9 +1,12 @@
 import clsx from "clsx";
 
 import { useUIAppState } from "../../context/ui-appState";
+import { useSetAtom } from "../../editor-jotai";
 import { useExcalidrawSetAppState } from "../App.context";
 
 import "./SidebarTrigger.scss";
+
+import { sidebarOpenerAtom } from "./common";
 
 import type { SidebarTriggerProps } from "./common";
 
@@ -19,6 +22,7 @@ export const SidebarTrigger = ({
 }: SidebarTriggerProps) => {
   const setAppState = useExcalidrawSetAppState();
   const appState = useUIAppState();
+  const setOpener = useSetAtom(sidebarOpenerAtom);
 
   const isOpen = appState.openSidebar?.name === name;
 
@@ -30,11 +34,13 @@ export const SidebarTrigger = ({
       aria-label={title}
       aria-keyshortcuts="0"
       aria-pressed={isOpen}
-      onClick={() => {
+      data-sidebar-trigger={name}
+      onClick={(event) => {
         document
           .querySelector(".layer-ui__wrapper")
           ?.classList.remove("animate");
         const nextOpen = !isOpen;
+        setOpener(nextOpen ? event.currentTarget : null);
         setAppState({
           openSidebar: nextOpen ? { name, tab } : null,
           openMenu: null,

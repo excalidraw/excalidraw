@@ -34,6 +34,8 @@ import {
   TopPicksDnDOutline,
 } from "../TopPicksDnD/topPicksDnD";
 
+import { useArrowKeyGroup } from "../../hooks/useArrowKeyGroup";
+
 import { FontPickerList, type FontSelectionOptions } from "./FontPickerList";
 import { FontPickerTrigger } from "./FontPickerTrigger";
 import { getFontPreviewText, loadFontPreviewText } from "./fontProviderInfo";
@@ -334,16 +336,20 @@ export const FontPicker = React.memo(
         : undefined,
     });
 
+    // the top picks and the trigger
+    const arrowKeyGroupProps = useArrowKeyGroup<HTMLDivElement>({
+      label: t("labels.fontFamily"),
+    });
+
     return (
       <FontPickerDnDContext.Provider
         value={isTopPicksCustomizable ? dnd : null}
       >
         <div
-          role="dialog"
-          aria-modal="true"
           className={clsx("FontPicker__container", {
             "FontPicker__container--compact": compactMode,
           })}
+          {...arrowKeyGroupProps}
         >
           {!compactMode && (
             <FontTopPicks

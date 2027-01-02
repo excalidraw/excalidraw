@@ -295,8 +295,8 @@ export const LibraryMenu = memo(() => {
               event.stopPropagation();
               // if search input empty -> close library
               // (maybe not a good idea?)
+              // focus goes back to where the sidebar was opened from
               setAppState({ openSidebar: null });
-              app.focusContainer();
             }
           } else if (selectedItems.length > 0) {
             const { x, y } = app.viewport.lastPosition;

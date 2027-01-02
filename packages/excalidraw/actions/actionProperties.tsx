@@ -178,6 +178,8 @@ import {
 
 import { getShortcutKey } from "../shortcut";
 
+import { ButtonList } from "../components/ButtonList";
+
 import {
   getColorTargetAppStateUpdates,
   resolveColorTarget,
@@ -649,7 +651,7 @@ export const actionChangeFillStyle = register<ExcalidrawElement["fillStyle"]>({
     return (
       <fieldset>
         <legend>{t("labels.fill")}</legend>
-        <div className="buttonList">
+        <ButtonList label={t("labels.fill")}>
           <RadioSelection
             type="button"
             options={[
@@ -696,7 +698,7 @@ export const actionChangeFillStyle = register<ExcalidrawElement["fillStyle"]>({
               updateData(nextValue);
             }}
           />
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },
@@ -739,7 +741,7 @@ export const actionChangeStrokeWidth = register<StrokeWidthKey>({
   PanelComponent: ({ elements, appState, updateData, app, data }) => (
     <fieldset>
       <legend>{t("labels.strokeWidth")}</legend>
-      <div className="buttonList">
+      <ButtonList label={t("labels.strokeWidth")}>
         <RadioSelection<StrokeWidthKey>
           group="stroke-width"
           options={[
@@ -772,7 +774,7 @@ export const actionChangeStrokeWidth = register<StrokeWidthKey>({
           )}
           onChange={(value) => updateData(value)}
         />
-      </div>
+      </ButtonList>
     </fieldset>
   ),
 });
@@ -796,7 +798,7 @@ export const actionChangeSloppiness = register<ExcalidrawElement["roughness"]>({
   PanelComponent: ({ elements, appState, updateData, app, data }) => (
     <fieldset>
       <legend>{t("labels.sloppiness")}</legend>
-      <div className="buttonList">
+      <ButtonList label={t("labels.sloppiness")}>
         <RadioSelection
           group="sloppiness"
           options={[
@@ -826,7 +828,7 @@ export const actionChangeSloppiness = register<ExcalidrawElement["roughness"]>({
           )}
           onChange={(value) => updateData(value)}
         />
-      </div>
+      </ButtonList>
     </fieldset>
   ),
 });
@@ -888,7 +890,7 @@ export const actionChangeFreedrawMode = register<StrokeVariability>({
     return (
       <fieldset>
         <legend>{t("labels.pressure")}</legend>
-        <div className="buttonList">
+        <ButtonList label={t("labels.pressure")}>
           <RadioSelection<StrokeVariability>
             group="strokeOptions.variability"
             options={[
@@ -906,7 +908,7 @@ export const actionChangeFreedrawMode = register<StrokeVariability>({
             value={strokeVariability}
             onChange={(value) => updateData(value)}
           />
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },
@@ -932,7 +934,7 @@ export const actionChangeStrokeStyle = register<
   PanelComponent: ({ elements, appState, updateData, app, data }) => (
     <fieldset>
       <legend>{t("labels.strokeStyle")}</legend>
-      <div className="buttonList">
+      <ButtonList label={t("labels.strokeStyle")}>
         <RadioSelection
           group="strokeStyle"
           options={[
@@ -962,7 +964,7 @@ export const actionChangeStrokeStyle = register<
           )}
           onChange={(value) => updateData(value)}
         />
-      </div>
+      </ButtonList>
     </fieldset>
   ),
 });
@@ -1033,7 +1035,7 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
       return (
         <fieldset>
           <legend>{t("labels.fontSize")}</legend>
-          <div className="buttonList">
+          <ButtonList label={t("labels.fontSize")}>
             <RadioSelection
               group="font-size"
               options={[
@@ -1099,7 +1101,7 @@ export const actionChangeFontSize = register<ExcalidrawTextElement["fontSize"]>(
                 );
               }}
             />
-          </div>
+          </ButtonList>
         </fieldset>
       );
     },
@@ -1938,7 +1940,7 @@ export const actionChangeTextAlign = register<TextAlign>({
     return (
       <fieldset>
         <legend>{t("labels.textAlign")}</legend>
-        <div className="buttonList">
+        <ButtonList label={t("labels.textAlign")}>
           <RadioSelection<TextAlign | false>
             group="text-align"
             options={[
@@ -1992,7 +1994,7 @@ export const actionChangeTextAlign = register<TextAlign>({
               );
             }}
           />
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },
@@ -2037,9 +2039,9 @@ export const actionChangeVerticalAlign = register<VerticalAlign>({
     const { isCompact } = getStylesPanelInfo(app);
     return (
       <fieldset>
-        <div className="buttonList">
+        <ButtonList label={t("labels.verticalAlign")}>
           <RadioSelection<VerticalAlign | false>
-            group="text-align"
+            group="vertical-align"
             options={[
               {
                 value: VERTICAL_ALIGN.TOP,
@@ -2093,7 +2095,7 @@ export const actionChangeVerticalAlign = register<VerticalAlign>({
               );
             }}
           />
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },
@@ -2143,7 +2145,7 @@ export const actionChangeRoundness = register<"sharp" | "round">({
     return (
       <fieldset>
         <legend>{t("labels.edges")}</legend>
-        <div className="buttonList">
+        <ButtonList label={t("labels.edges")}>
           <RadioSelection
             group="edges"
             options={[
@@ -2175,7 +2177,7 @@ export const actionChangeRoundness = register<"sharp" | "round">({
             onChange={(value) => updateData(value)}
           />
           {renderAction("togglePolygon")}
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },
@@ -2352,7 +2354,7 @@ export const actionChangeArrowhead = register<{
     return (
       <fieldset>
         <legend>{t("labels.arrowheads")}</legend>
-        <div className="iconSelectList buttonList">
+        <ButtonList className="iconSelectList" label={t("labels.arrowheads")}>
           <IconPicker
             visibleSections={startArrowheadOptions.visibleSections}
             hiddenSections={startArrowheadOptions.hiddenSections}
@@ -2387,7 +2389,7 @@ export const actionChangeArrowhead = register<{
             )}
             onChange={(value) => updateData({ position: "end", type: value })}
           />
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },
@@ -2615,7 +2617,7 @@ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
     return (
       <fieldset>
         <legend>{t("labels.arrowtypes")}</legend>
-        <div className="buttonList">
+        <ButtonList label={t("labels.arrowtypes")}>
           <RadioSelection
             group="arrowtypes"
             options={[
@@ -2658,7 +2660,7 @@ export const actionChangeArrowType = register<keyof typeof ARROW_TYPE>({
             )}
             onChange={(value) => updateData(value)}
           />
-        </div>
+        </ButtonList>
       </fieldset>
     );
   },

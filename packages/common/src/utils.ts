@@ -93,6 +93,46 @@ export const isInputLike = (
   );
 };
 
+// Controls whose native Enter/Space activation the editor's keyboard
+// shortcuts must not hijack. Form inputs are excluded: `isInputLike` covers them.
+const ACTIVATABLE_CONTROL_SELECTOR = [
+  "button",
+  "a[href]",
+  "summary",
+  '[role="button"]',
+  '[role="link"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="option"]',
+  '[role="tab"]',
+  '[role="switch"]',
+].join(", ");
+
+// controls that own keys like Enter, Delete and the arrows while focused by
+// keyboard, including inputs which aren't writable (those are handled by
+// `isWritableElement`)
+const FOCUSABLE_CONTROL_SELECTOR = [
+  ACTIVATABLE_CONTROL_SELECTOR,
+  "select",
+  'input:is([type="button"], [type="checkbox"], [type="radio"], [type="range"])',
+  '[role="slider"]',
+].join(", ");
+
+/** the control the target is (or is inside of), a label standing for its input */
+export const getFocusableControl = (
+  target: Element | EventTarget | null,
+): Element | null => {
+  const targetWindow = getTargetWindow(target);
+  if (!targetWindow || !(target instanceof targetWindow.Element)) {
+    return null;
+  }
+  return (
+    target.closest("label")?.control ??
+    target.closest(FOCUSABLE_CONTROL_SELECTOR)
+  );
+};
+
 export const isInteractive = (target: Element | EventTarget | null) => {
   const targetWindow = getTargetWindow(target);
   return (

@@ -960,6 +960,7 @@ function CommandPaletteInner({
       onCloseRequest={() => closeCommandPalette()}
       closeOnClickOutside
       title={false}
+      label={t("commandPalette.title")}
       size={720}
       autofocus
       className="command-palette-dialog"

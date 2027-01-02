@@ -159,7 +159,6 @@ export const MobileMenu = ({
 
   return (
     <>
-      {renderSidebars()}
       {/* welcome screen, bottom bar, and top bar all have the same z-index */}
       {/* ordered in this reverse order so that top bar is on top */}
       <div className="App-welcome-screen">
@@ -208,6 +207,8 @@ export const MobileMenu = ({
       <FixedSideContainer side="top" className="App-top-bar">
         {renderAppTopBar()}
       </FixedSideContainer>
+      {/* after the bars, for Tab order: it's above them anyway (z-index) */}
+      {renderSidebars()}
     </>
   );
 };

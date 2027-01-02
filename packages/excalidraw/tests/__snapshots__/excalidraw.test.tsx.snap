@@ -691,9 +691,10 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
         style="padding: 0px 0.625rem;"
       >
         <div
-          aria-modal="true"
+          aria-label="Canvas background"
           class="color-picker-container"
-          role="dialog"
+          data-arrow-group=""
+          role="toolbar"
         >
           <div
             class="color-picker__top-picks top-picks-dnd"
@@ -703,6 +704,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               data-testid="color-top-pick-#ffffff"
               data-top-pick-index="0"
               style="--swatch-color: #ffffff;"
+              tabindex="0"
               title="#ffffff"
               type="button"
             >
@@ -715,6 +717,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               data-testid="color-top-pick-#f8f9fa"
               data-top-pick-index="1"
               style="--swatch-color: #f8f9fa;"
+              tabindex="-1"
               title="#f8f9fa"
               type="button"
             >
@@ -727,6 +730,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               data-testid="color-top-pick-#f5faff"
               data-top-pick-index="2"
               style="--swatch-color: #f5faff;"
+              tabindex="-1"
               title="#f5faff"
               type="button"
             >
@@ -739,6 +743,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               data-testid="color-top-pick-#fffce8"
               data-top-pick-index="3"
               style="--swatch-color: #fffce8;"
+              tabindex="-1"
               title="#fffce8"
               type="button"
             >
@@ -751,6 +756,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
               data-testid="color-top-pick-#fdf8f6"
               data-top-pick-index="4"
               style="--swatch-color: #fdf8f6;"
+              tabindex="-1"
               title="#fdf8f6"
               type="button"
             >
@@ -771,6 +777,7 @@ exports[`<Excalidraw/> > Test UIOptions prop > Test canvasActions > should rende
             data-openpopup="canvasBackground"
             data-state="closed"
             style="--swatch-color: #ffffff;"
+            tabindex="-1"
             title="Show background color picker"
             type="button"
           >

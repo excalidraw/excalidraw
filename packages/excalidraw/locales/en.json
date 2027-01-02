@@ -1,5 +1,7 @@
 {
   "labels": {
+    "editorName": "Excalidraw editor",
+    "editorDescription": "Press Tab to move to the tools and menus.",
     "signUp": "Sign up",
     "signIn": "Sign in",
     "upgrade": "Upgrade",
@@ -46,6 +48,7 @@
     "pressure_variable": "Variable",
     "opacity": "Opacity",
     "textAlign": "Text align",
+    "verticalAlign": "Vertical align",
     "edges": "Edges",
     "sharp": "Sharp",
     "round": "Round",
@@ -109,6 +112,7 @@
     "liveCollaboration": "Live collaboration...",
     "duplicateSelection": "Duplicate",
     "untitled": "Untitled",
+    "dialog": "Dialog",
     "name": "Name",
     "yourName": "Your name",
     "madeWithExcalidraw": "Made with Excalidraw",

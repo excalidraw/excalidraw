@@ -213,6 +213,13 @@
       }
     }
 
+    // Radix focuses items on hover too, so the ring is only for keyboard users.
+    // `!important` beats the global rule removing it from Radix items
+    &[data-keyboard] .dropdown-menu-item:focus {
+      background-color: var(--button-hover-bg);
+      box-shadow: inset 0 0 0 2px var(--color-primary) !important;
+    }
+
     .dropdown-menu-item-bare {
       align-items: center;
       height: 2rem;

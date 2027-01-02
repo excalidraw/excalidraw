@@ -33,6 +33,7 @@ import { useTextEditorFocus } from "../hooks/useTextEditorFocus";
 
 import { actionToggleViewMode } from "../actions/actionToggleViewMode";
 
+import { ButtonList } from "./ButtonList";
 import "./Actions.scss";
 
 import {
@@ -82,12 +83,12 @@ const LayersFieldset = ({
 }) => (
   <fieldset>
     <legend>{t("labels.layers")}</legend>
-    <div className="buttonList">
+    <ButtonList label={t("labels.layers")}>
       {renderAction("sendToBack")}
       {renderAction("sendBackward")}
       {renderAction("bringForward")}
       {renderAction("bringToFront")}
-    </div>
+    </ButtonList>
   </fieldset>
 );
 
@@ -107,7 +108,7 @@ const AlignFieldset = ({
   return (
     <fieldset>
       <legend>{t("labels.align")}</legend>
-      <div className="buttonList align-buttons">
+      <ButtonList className="align-buttons" label={t("labels.align")}>
         <div className="align-buttons__row">
           {isRTL ? (
             <>
@@ -130,7 +131,7 @@ const AlignFieldset = ({
           {renderAction("alignBottom")}
           {showDistribute && renderAction("distributeVertically")}
         </div>
-      </div>
+      </ButtonList>
     </fieldset>
   );
 };
@@ -214,7 +215,7 @@ export const SelectedShapeActions = ({
       {predicates.showExtraActions && (
         <fieldset>
           <legend>{t("labels.actions")}</legend>
-          <div className="buttonList">
+          <ButtonList label={t("labels.actions")}>
             {renderAction("duplicateSelection")}
             {renderAction("deleteSelectedElements")}
             {renderAction("group")}
@@ -222,7 +223,7 @@ export const SelectedShapeActions = ({
             {predicates.link && renderAction("hyperlink")}
             {predicates.cropEditor && renderAction("cropEditor")}
             {predicates.lineEditor && renderAction("toggleLinearEditor")}
-          </div>
+          </ButtonList>
         </fieldset>
       )}
     </div>
@@ -576,14 +577,14 @@ const CombinedExtraActions = ({
               )}
               <fieldset>
                 <legend>{t("labels.actions")}</legend>
-                <div className="buttonList">
+                <ButtonList label={t("labels.actions")}>
                   {renderAction("group")}
                   {renderAction("ungroup")}
                   {predicates.linkSingleOnly && renderAction("hyperlink")}
                   {predicates.cropEditor && renderAction("cropEditor")}
                   {showDuplicate && renderAction("duplicateSelection")}
                   {showDelete && renderAction("deleteSelectedElements")}
-                </div>
+                </ButtonList>
               </fieldset>
             </div>
           </PropertiesPopover>

@@ -724,6 +724,7 @@ export const ImageExportDialog = ({
       className="ImageExportDialog"
       size={1080}
       title={false}
+      label={t("buttons.exportImage")}
       showCloseButton
       autofocus={
         appStateSnapshot.openDialog?.name === "imageExport" &&

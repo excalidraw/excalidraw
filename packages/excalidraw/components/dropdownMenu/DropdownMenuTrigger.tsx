@@ -2,6 +2,8 @@ import clsx from "clsx";
 
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 
+import { KEYS } from "@excalidraw/common";
+
 import { useEditorInterface } from "../App.context";
 
 const MenuTrigger = ({
@@ -9,6 +11,7 @@ const MenuTrigger = ({
   children,
   onToggle,
   title,
+  onKeyDown,
   ...rest
 }: {
   className?: string;
@@ -28,6 +31,18 @@ const MenuTrigger = ({
     <DropdownMenuPrimitive.Trigger
       className={classNames}
       onClick={onToggle}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        const opensMenu =
+          event.key === KEYS.ARROW_DOWN &&
+          event.currentTarget.getAttribute("aria-expanded") !== "true";
+        if (event.key === KEYS.ENTER || event.key === KEYS.SPACE || opensMenu) {
+          // the menu is controlled, so Radix can't toggle it itself. This
+          // also stops the native click from toggling it a second time
+          event.preventDefault();
+          onToggle();
+        }
+      }}
       type="button"
       data-testid="dropdown-menu-button"
       title={title}
