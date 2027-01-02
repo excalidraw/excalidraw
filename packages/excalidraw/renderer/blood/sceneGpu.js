@@ -141,7 +141,8 @@ fn normal(code: u32) -> vec2f {
     let same = abs(ratio - 1.0) < 1e-4;
     let pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin;
     if ((r.b.w & 11u) == 11u) {
-      // The sign of a link. It stays upright, and its middle turns with the element.
+      // The sign of a link. It stays upright, and its middle turns with the element. A frame doesn't cut it off.
+      o.row = 0xffffffffu;
       // As large at every zoom above 100%, and as far from the corner of the element: 8 to the right and up. Also during a zoom.
       let unit = min(cam.dpr / s, 1.0);
       let was = min(cam.dpr / made, 1.0);
