@@ -151,9 +151,10 @@ class Core {
   }
 }
 
-const loadCore = async (base: string) => {
+const loadCore = async () => {
   const { instance } = await WebAssembly.instantiateStreaming(
-    fetch(`${base}renderer.wasm`),
+    // Written like this, bundlers find the file and serve it. The package has it at the same place, see buildPackage.js.
+    fetch(new URL("./renderer.wasm", import.meta.url)),
     {},
   );
   const core = new Core(instance.exports);
@@ -195,7 +196,6 @@ export class BloodScene {
 
   /** `redraw`: something has arrived that the last picture lacks. */
   static async open(
-    base: string,
     statics: HTMLCanvasElement,
     redraw: () => void,
     debug = false,
@@ -209,7 +209,7 @@ export class BloodScene {
     const canvas = document.createElement("canvas");
     canvas.className = "excalidraw__canvas blood";
     canvas.style.pointerEvents = "none";
-    const core = await loadCore(base);
+    const core = await loadCore();
     const gpu = await SceneGpu.open(canvas, core, adapter);
     return new BloodScene(statics, canvas, core, gpu, redraw);
   }

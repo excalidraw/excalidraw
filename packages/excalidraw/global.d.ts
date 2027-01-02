@@ -3,8 +3,7 @@ interface Window {
   __EXCALIDRAW_SHA__: string | undefined;
   EXCALIDRAW_ASSET_PATH: string | string[] | undefined;
   EXCALIDRAW_THROTTLE_RENDER: boolean | undefined;
-  /** where the Blood renderer is served from; it is off without */
-  EXCALIDRAW_BLOOD: string | undefined;
+  EXCALIDRAW_BLOOD: boolean | undefined;
   EXCALIDRAW_BLOOD_DEBUG: boolean | undefined;
   blood: unknown;
   DEBUG_FRACTIONAL_INDICES: boolean | undefined;

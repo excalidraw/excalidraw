@@ -15,7 +15,7 @@ declare global {
 }
 
 if (window.location.search === "?blood") {
-  window.EXCALIDRAW_BLOOD = "/blood/";
+  window.EXCALIDRAW_BLOOD = true;
   // also when the graphics card is only software, which is all CI has
   window.EXCALIDRAW_BLOOD_DEBUG = true;
 }

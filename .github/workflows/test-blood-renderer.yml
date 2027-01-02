@@ -9,7 +9,6 @@ on:
     paths: &paths
       - .github/workflows/test-blood-renderer.yml
       - packages/renderer/**
-      - public/blood/**
       # whole folders, so that this needs no care when files are added
       - packages/*/src/**
       - packages/excalidraw/renderer/**

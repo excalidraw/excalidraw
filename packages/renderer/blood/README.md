@@ -6,14 +6,14 @@ An experiment: the static canvas drawn by a WASM module written in [Blood](https
 
 `pnpm start`, then open the app with `?blood`. Chromium on Linux needs `--enable-unsafe-webgpu`, and with NVIDIA also `--disable-gpu-sandbox`.
 
-Other hosts set `window.EXCALIDRAW_BLOOD` to where `public/blood/` is served from, with a slash at the end. Without it nothing is loaded. Without WebGPU, before the module is loaded and after an error, the 2D canvas draws as always. After an error it does so until the editor is opened again.
+Other hosts set `window.EXCALIDRAW_BLOOD = true`. Without it nothing is loaded. The module is a part of the `@excalidraw/excalidraw` package, and bundlers find it by themselves: there is nothing to copy (tried with Vite 8 and Next 16, in development and production). The development server of older versions of Vite loses the file, and the 2D canvas draws there. Without WebGPU, before the module is loaded and after an error, the 2D canvas draws as always. After an error it does so until the editor is opened again.
 
 `window.EXCALIDRAW_BLOOD_DEBUG = true` keeps the renderer at `window.blood`, with the times of the last frame in `window.blood.stats`.
 
 ## Build
 
 ```sh
-packages/renderer/blood/build.sh        # -> public/blood/renderer.wasm
+packages/renderer/blood/build.sh        # -> packages/excalidraw/renderer/blood/renderer.wasm
 packages/renderer/blood/build.sh check  # only looks for errors
 ```
 
@@ -57,7 +57,6 @@ These files say what elements look like: their outlines, fills, arrowheads, and 
 
 ## Not done
 
-- The npm package doesn't include the module.
 - `@excalidraw/renderer` is private. It is to be published once the 2D canvas renderer has moved into it too.
 - CI doesn't build the module.
 - PNG files with 16 bits a channel can't become textures on the software graphics card of the tests: `painter.ts` paints them, and there is an error in the console. They work on a real one (tried on NVIDIA).

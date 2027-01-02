@@ -10,7 +10,7 @@ const isReady = (
 ): scene is BloodScene => !!scene && !("isLoading" in scene);
 
 /**
- * `window.EXCALIDRAW_BLOOD` is where the module is. Without it nothing of this is loaded.
+ * `window.EXCALIDRAW_BLOOD` turns it on. Without it nothing of this is loaded.
  * `window.EXCALIDRAW_BLOOD_DEBUG` keeps the renderer at `window.blood`, and lets it use a graphics card that is slow.
  * One renderer for each static canvas; null when it can't be used.
  */
@@ -22,9 +22,8 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
   if (config.renderConfig.isExporting || typeof window === "undefined") {
     return false;
   }
-  const base = window.EXCALIDRAW_BLOOD;
   const { canvas } = config;
-  if (!base || !canvas?.classList.contains("static")) {
+  if (!window.EXCALIDRAW_BLOOD || !canvas?.classList.contains("static")) {
     return false;
   }
   let scene = scenes.get(canvas);
@@ -38,7 +37,6 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
     import("./bloodScene")
       .then(({ BloodScene }) =>
         BloodScene.open(
-          base,
           canvas,
           () => {
             const last = latest.get(canvas);
