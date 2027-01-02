@@ -21,6 +21,15 @@ describe("polygonArea", () => {
     expect(polygonArea([...square].reverse())).toBe(100);
   });
 
+  it("preserves area and winding far from the origin", () => {
+    const translated = square.map(([x, y]) =>
+      pointFrom<GlobalPoint>(x + 1e9, y + 1e9),
+    );
+
+    expect(polygonArea(translated)).toBe(100);
+    expect(polygonSignedArea([...translated].reverse())).toBe(-100);
+  });
+
   it("ignores a repeated closing vertex", () => {
     expect(polygonArea([...square, square[0]])).toBe(100);
   });
