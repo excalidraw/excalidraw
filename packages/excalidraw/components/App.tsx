@@ -7074,6 +7074,59 @@ class App extends React.Component<AppProps, AppState> {
     );
   };
 
+  /**
+   * Adds an uncommitted point at the pointer to the multi-point element whose
+   * current end is committed. Returns false when the pointer is still inside
+   * the commit-zone of the last point.
+   */
+  private addMultiElementPoint = (
+    multiElement: NonDeleted<ExcalidrawLinearElement>,
+    scenePointerX: number,
+    scenePointerY: number,
+  ): boolean => {
+    const { x: rx, y: ry, points } = multiElement;
+    const lastPoint = points[points.length - 1];
+
+    if (
+      pointDistance(
+        pointFrom(scenePointerX - rx, scenePointerY - ry),
+        lastPoint,
+      ) < LINE_CONFIRM_THRESHOLD
+    ) {
+      return false;
+    }
+
+    this.store.scheduleCapture();
+    flushSync(() => {
+      invariant(
+        this.state.selectedLinearElement?.initialState,
+        "initialState must be set",
+      );
+      this.setState({
+        selectedLinearElement: {
+          ...this.state.selectedLinearElement,
+          lastCommittedPoint: points[points.length - 1],
+          selectedPointsIndices: [multiElement.points.length],
+          initialState: {
+            ...this.state.selectedLinearElement.initialState,
+            lastClickedPoint: multiElement.points.length,
+          },
+        },
+      });
+    });
+    this.scene.mutateElement(
+      multiElement,
+      {
+        points: [
+          ...points,
+          pointFrom<LocalPoint>(scenePointerX - rx, scenePointerY - ry),
+        ],
+      },
+      { informMutation: false, isDragging: false },
+    );
+    return true;
+  };
+
   private handleCanvasPointerMove = (
     event: React.PointerEvent<HTMLCanvasElement>,
   ) => {
@@ -7282,43 +7335,11 @@ class App extends React.Component<AppProps, AppState> {
       this.cursor.applyForTool();
 
       if (lastPoint === lastCommittedPoint) {
+        // if we haven't yet created a temp point and we're beyond commit-zone
+        // threshold, add a point
         if (
-          // if we haven't yet created a temp point and we're beyond commit-zone
-          // threshold, add a point
-          pointDistance(
-            pointFrom(scenePointerX - rx, scenePointerY - ry),
-            lastPoint,
-          ) >= LINE_CONFIRM_THRESHOLD
+          !this.addMultiElementPoint(multiElement, scenePointerX, scenePointerY)
         ) {
-          this.store.scheduleCapture();
-          flushSync(() => {
-            invariant(
-              this.state.selectedLinearElement?.initialState,
-              "initialState must be set",
-            );
-            this.setState({
-              selectedLinearElement: {
-                ...this.state.selectedLinearElement,
-                lastCommittedPoint: points[points.length - 1],
-                selectedPointsIndices: [multiElement.points.length],
-                initialState: {
-                  ...this.state.selectedLinearElement.initialState,
-                  lastClickedPoint: multiElement.points.length,
-                },
-              },
-            });
-          });
-          this.scene.mutateElement(
-            multiElement,
-            {
-              points: [
-                ...points,
-                pointFrom<LocalPoint>(scenePointerX - rx, scenePointerY - ry),
-              ],
-            },
-            { informMutation: false, isDragging: false },
-          );
-        } else {
           this.cursor.set(CURSOR_TYPE.POINTER);
           // in this branch, we're inside the commit zone, and no uncommitted
           // point exists. Thus do nothing (don't add/remove points).
@@ -8817,6 +8838,30 @@ class App extends React.Component<AppProps, AppState> {
         return;
       }
 
+      // Touch and pen have no hover move to place (or move) the next point
+      // before the press, so do it here the way a hover would; the point is
+      // committed on pointerup. A mouse already did this on its way to the
+      // press.
+      if (event.pointerType === "touch" || event.pointerType === "pen") {
+        if (
+          multiElement.points[multiElement.points.length - 1] ===
+          selectedLinearElement.lastCommittedPoint
+        ) {
+          this.addMultiElementPoint(multiElement, sceneCoords.x, sceneCoords.y);
+        } else {
+          const newState = LinearElementEditor.handlePointerMove(
+            event.nativeEvent,
+            this,
+            sceneCoords.x,
+            sceneCoords.y,
+            selectedLinearElement,
+          );
+          if (newState) {
+            this.setState(newState);
+          }
+        }
+      }
+
       this.setState((prevState) => ({
         selectedElementIds: makeNextSelectedElementIds(
           {
@@ -10029,32 +10074,11 @@ class App extends React.Component<AppProps, AppState> {
           newElement &&
           !multiElement
         ) {
-          if (this.editorInterface.isTouchScreen) {
-            const FIXED_DELTA_X = Math.min(
-              (this.state.width * 0.7) / this.state.zoom.value,
-              100,
-            );
-
-            this.scene.mutateElement(
-              newElement,
-              {
-                x: newElement.x - FIXED_DELTA_X / 2,
-                points: [
-                  pointFrom<LocalPoint>(0, 0),
-                  pointFrom<LocalPoint>(FIXED_DELTA_X, 0),
-                ],
-              },
-              { informMutation: false, isDragging: false },
-            );
-
-            this.actionManager.executeAction(actionFinalize);
-          } else {
-            // Movement out of commit area will create the point
-            this.setState({
-              multiElement: newElement,
-              newElement,
-            });
-          }
+          // Movement out of commit area will create the point
+          this.setState({
+            multiElement: newElement,
+            newElement,
+          });
         } else if (pointerDownState.drag.hasOccurred && !multiElement) {
           this.store.scheduleCapture();
 

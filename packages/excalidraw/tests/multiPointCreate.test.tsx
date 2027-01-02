@@ -1,7 +1,7 @@
 import React from "react";
 import { vi } from "vitest";
 
-import { KEYS, reseed } from "@excalidraw/common";
+import { KEYS, POINTER_BUTTON, reseed } from "@excalidraw/common";
 
 import type { ExcalidrawLinearElement } from "@excalidraw/element/types";
 
@@ -162,4 +162,98 @@ describe("multi point mode in linear elements", () => {
     expect(renderStaticScene.mock.calls.length).toMatchInlineSnapshot(`6`);
     expect(h.elements.length).toEqual(1);
   });
+
+  it.each([
+    ["line", "touch"],
+    ["arrow", "touch"],
+    ["line", "pen"],
+    ["arrow", "pen"],
+  ] as const)(
+    "%s taps add points to a multi-point element (%s)",
+    async (toolName, pointerType) => {
+      const { getByToolName, container } = await render(<Excalidraw />);
+      fireEvent.click(getByToolName(toolName));
+
+      const canvas = container.querySelector("canvas.interactive")!;
+      const tap = (clientX: number, clientY: number) => {
+        const pointer = {
+          clientX,
+          clientY,
+          pointerId: 1,
+          pointerType,
+          button: POINTER_BUTTON.MAIN,
+        };
+        fireEvent.pointerDown(canvas, { ...pointer, buttons: 1 });
+        fireEvent.pointerUp(canvas, { ...pointer, buttons: 0 });
+      };
+
+      // the first tap starts the multi-point line instead of finalizing a
+      // short straight one
+      tap(30, 30);
+      expect(h.state.multiElement).not.toBe(null);
+      expect(h.elements.length).toBe(1);
+
+      // further taps place points; tapping the last point finishes the line
+      tap(50, 60);
+      tap(100, 140);
+      tap(100, 140);
+
+      expect(h.state.multiElement).toBe(null);
+      expect(h.elements.length).toBe(1);
+
+      const element = h.elements[0] as ExcalidrawLinearElement;
+      expect(element.type).toBe(toolName);
+      expect(element.x).toBe(30);
+      expect(element.y).toBe(30);
+      expect(element.points).toEqual([
+        [0, 0],
+        [20, 30],
+        [70, 110],
+      ]);
+    },
+  );
+
+  it.each(["line", "arrow"] as const)(
+    "touch drag still draws a single %s",
+    async (toolName) => {
+      const { getByToolName, container } = await render(<Excalidraw />);
+      fireEvent.click(getByToolName(toolName));
+
+      const canvas = container.querySelector("canvas.interactive")!;
+      const pointer = {
+        pointerId: 1,
+        pointerType: "touch",
+        button: POINTER_BUTTON.MAIN,
+      };
+      fireEvent.pointerDown(canvas, {
+        ...pointer,
+        clientX: 30,
+        clientY: 20,
+        buttons: 1,
+      });
+      fireEvent.pointerMove(canvas, {
+        ...pointer,
+        clientX: 80,
+        clientY: 90,
+        buttons: 1,
+      });
+      fireEvent.pointerUp(canvas, {
+        ...pointer,
+        clientX: 80,
+        clientY: 90,
+        buttons: 0,
+      });
+
+      expect(h.state.multiElement).toBe(null);
+      expect(h.state.activeTool.type).toBe("selection");
+      expect(h.elements.length).toBe(1);
+
+      const element = h.elements[0] as ExcalidrawLinearElement;
+      expect(element.type).toBe(toolName);
+      expect(element.points).toEqual([
+        [0, 0],
+        [50, 70],
+      ]);
+    },
+  );
 });
