@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { memo, useRef, useState } from "react";
 
 import { useLibraryItemSvg } from "../hooks/useLibraryItemSvg";
+import { t } from "../i18n";
 
 import { useEditorInterface } from "./App.context";
 import { CheckboxItem } from "./CheckboxItem";
@@ -122,6 +123,11 @@ export const LibraryUnit = memo(
             checked={selected}
             onChange={(checked, event) => onToggle(id, event)}
             className="library-unit__checkbox"
+            ariaLabel={
+              name
+                ? `${t("library.selectItem")}: ${name}`
+                : t("library.selectItem")
+            }
           />
         )}
       </div>
