@@ -705,6 +705,35 @@ const clampLabelPositionOffEnds = (
   return min < max ? clamp(labelPosition, min, max) : 0.5;
 };
 
+const normalizeLinearElement = (element: ExcalidrawLinearElement) => {
+  if (!element.points.length) {
+    return;
+  }
+  const [offsetX, offsetY] = element.points[0];
+  if (offsetX !== 0 || offsetY !== 0) {
+    Object.assign(
+      element,
+      LinearElementEditor.getNormalizeElementPointsAndCoords(element),
+    );
+    if (isElbowArrow(element) && element.fixedSegments?.length) {
+      Object.assign(element, {
+        fixedSegments: element.fixedSegments.map((segment) => ({
+          ...segment,
+          start: pointFrom<LocalPoint>(
+            segment.start[0] - offsetX,
+            segment.start[1] - offsetY,
+          ),
+          end: pointFrom<LocalPoint>(
+            segment.end[0] - offsetX,
+            segment.end[1] - offsetY,
+          ),
+        })),
+      });
+    }
+  }
+  Object.assign(element, getSizeFromPoints(element.points));
+};
+
 export const convertToExcalidrawElements = (
   elementsSkeleton: ExcalidrawElementSkeleton[] | null,
   opts?: { regenerateIds?: boolean; renderEnvironment?: RenderEnvironment },
@@ -758,6 +787,7 @@ export const convertToExcalidrawElements = (
           ...element,
         });
 
+        normalizeLinearElement(excalidrawElement);
         break;
       }
       case "arrow": {
@@ -772,10 +802,7 @@ export const convertToExcalidrawElements = (
           type: "arrow",
         });
 
-        Object.assign(
-          excalidrawElement,
-          getSizeFromPoints(excalidrawElement.points),
-        );
+        normalizeLinearElement(excalidrawElement);
         break;
       }
       case "text": {

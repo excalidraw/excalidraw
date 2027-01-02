@@ -12,10 +12,12 @@ import {
   Scene,
   ShapeCache,
   elementWithCanvasCache,
+  getElementAbsoluteCoords,
   newArrowElement,
   newElement,
   newFreeDrawElement,
   newImageElement,
+  newLinearElement,
   newTextElement,
 } from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
@@ -253,6 +255,92 @@ describe("element canvas cache", () => {
     );
     expect(a.canvases).toHaveLength(2);
     expect(b.canvases).toHaveLength(1);
+  });
+
+  it("uses signed canvas offset when a line element's points lie to the right/below its origin", () => {
+    const { env, canvases } = makeEnv();
+    const line = newLinearElement({
+      type: "line",
+      x: 10,
+      y: 20,
+      points: [pointFrom<LocalPoint>(40, 30), pointFrom<LocalPoint>(80, 90)],
+    }) as NonDeletedExcalidrawElement;
+    const config = makeConfig([line], { scale: 2, renderEnvironment: env });
+    const [x1, y1] = getElementAbsoluteCoords(line, config.allElementsMap);
+
+    renderStaticScene(config);
+
+    const cached = elementWithCanvasCache.get(line);
+    expect(cached).toBeDefined();
+    const expectedOffsetX = (line.x - x1) * config.scale * cached!.scale;
+    const expectedOffsetY = (line.y - y1) * config.scale * cached!.scale;
+    expect(expectedOffsetX).toBeLessThan(0);
+    expect(expectedOffsetY).toBeLessThan(0);
+    expect(cached!.canvasOffsetX).toBeCloseTo(expectedOffsetX);
+    expect(cached!.canvasOffsetY).toBeCloseTo(expectedOffsetY);
+
+    const ctx = canvases[0].getContext("2d") as unknown as {
+      translate: { mock: { calls: unknown[][] } };
+    };
+    expect(ctx.translate.mock.calls[0]).toEqual([
+      cached!.canvasOffsetX,
+      cached!.canvasOffsetY,
+    ]);
+  });
+
+  it("uses signed canvas offset when a freedraw element's points lie to the right/below its origin", () => {
+    const { env, canvases } = makeEnv();
+    const freedraw = newFreeDrawElement({
+      type: "freedraw",
+      x: 10,
+      y: 20,
+      simulatePressure: false,
+      points: [pointFrom<LocalPoint>(25, 35), pointFrom<LocalPoint>(65, 85)],
+    }) as NonDeletedExcalidrawElement;
+    const config = makeConfig([freedraw], { scale: 2, renderEnvironment: env });
+    const [x1, y1] = getElementAbsoluteCoords(freedraw, config.allElementsMap);
+
+    renderStaticScene(config);
+
+    const cached = elementWithCanvasCache.get(freedraw);
+    expect(cached).toBeDefined();
+    const expectedOffsetX = (freedraw.x - x1) * config.scale * cached!.scale;
+    const expectedOffsetY = (freedraw.y - y1) * config.scale * cached!.scale;
+    expect(expectedOffsetX).toBeLessThan(0);
+    expect(expectedOffsetY).toBeLessThan(0);
+    expect(cached!.canvasOffsetX).toBeCloseTo(expectedOffsetX);
+    expect(cached!.canvasOffsetY).toBeCloseTo(expectedOffsetY);
+
+    const ctx = canvases[0].getContext("2d") as unknown as {
+      translate: { mock: { calls: unknown[][] } };
+    };
+    expect(ctx.translate.mock.calls[0]).toEqual([
+      cached!.canvasOffsetX,
+      cached!.canvasOffsetY,
+    ]);
+  });
+
+  it("keeps positive canvas offset when a line element extends left/above its origin", () => {
+    const { env } = makeEnv();
+    const line = newLinearElement({
+      type: "line",
+      x: 100,
+      y: 120,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(-40, -30)],
+    }) as NonDeletedExcalidrawElement;
+    const config = makeConfig([line], { scale: 2, renderEnvironment: env });
+    const [x1, y1] = getElementAbsoluteCoords(line, config.allElementsMap);
+
+    renderStaticScene(config);
+
+    const cached = elementWithCanvasCache.get(line);
+    expect(cached).toBeDefined();
+    const expectedOffsetX = (line.x - x1) * config.scale * cached!.scale;
+    const expectedOffsetY = (line.y - y1) * config.scale * cached!.scale;
+    expect(expectedOffsetX).toBeGreaterThan(0);
+    expect(expectedOffsetY).toBeGreaterThan(0);
+    expect(cached!.canvasOffsetX).toBeCloseTo(expectedOffsetX);
+    expect(cached!.canvasOffsetY).toBeCloseTo(expectedOffsetY);
   });
 });
 

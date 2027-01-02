@@ -4,6 +4,7 @@ import {
   DEFAULT_STICKY_NOTE_SIZE,
   STICKY_NOTE_MIN_FONT_SIZE,
   STICKY_NOTE_MIN_SIZE,
+  getSizeFromPoints,
   getUpdatedTimestamp,
 } from "@excalidraw/common";
 import { pointDistance, pointFrom } from "@excalidraw/math";
@@ -33,6 +34,8 @@ import type { RenderEnvironment } from "../renderEnvironment";
 
 import type {
   ExcalidrawArrowElement,
+  ExcalidrawElbowArrowElement,
+  ExcalidrawLinearElement,
   ExcalidrawStickyNoteElement,
   ExcalidrawTextElement,
   ExcalidrawTextElementWithContainer,
@@ -2100,5 +2103,131 @@ describe("Test Transform", () => {
 
     wrapTextSpy.mockRestore();
     measureTextSpy.mockRestore();
+  });
+
+  describe("linear element normalization", () => {
+    it("should compute width and height from points on line skeletons", () => {
+      const points = [
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(40, 20),
+        pointFrom<LocalPoint>(10, 60),
+      ];
+      const [line] = convertToExcalidrawElements(
+        [{ type: "line", x: 10, y: 20, points }],
+        opts,
+      ) as [ExcalidrawLinearElement];
+
+      expect(line.x).toBe(10);
+      expect(line.y).toBe(20);
+      expect(line.points).toEqual(points);
+      expect(line.width).toBe(40);
+      expect(line.height).toBe(60);
+    });
+
+    it("should normalize unnormalized line points and update x, y, width, and height", () => {
+      // exact closed polygon points from issue #7027
+      const inputPoints = [
+        pointFrom<LocalPoint>(39.98886247269574, 0.7219065562537674),
+        pointFrom<LocalPoint>(19.17702154416813, 26.848486646358303),
+        pointFrom<LocalPoint>(14.382766158126099, -44.28540373900038),
+        pointFrom<LocalPoint>(29.991646854521807, -63.88033880657878),
+        pointFrom<LocalPoint>(39.98886247269574, 0.7219065562537674),
+      ];
+      const [line] = convertToExcalidrawElements(
+        [{ type: "line", x: 0, y: 0, points: inputPoints }],
+        opts,
+      ) as [ExcalidrawLinearElement];
+
+      expect(line.points[0]).toEqual([0, 0]);
+      expect(line.x).toBeCloseTo(inputPoints[0][0]);
+      expect(line.y).toBeCloseTo(inputPoints[0][1]);
+
+      line.points.forEach((p, idx) => {
+        expect(line.x + p[0]).toBeCloseTo(inputPoints[idx][0]);
+        expect(line.y + p[1]).toBeCloseTo(inputPoints[idx][1]);
+      });
+
+      const expectedSize = getSizeFromPoints(inputPoints);
+      expect(line.width).toBeCloseTo(expectedSize.width);
+      expect(line.height).toBeCloseTo(expectedSize.height);
+    });
+
+    it("should normalize unnormalized arrow points and update x, y, width, and height", () => {
+      const [arrow] = convertToExcalidrawElements(
+        [
+          {
+            type: "arrow",
+            x: 10,
+            y: 20,
+            points: [
+              pointFrom<LocalPoint>(30, 40),
+              pointFrom<LocalPoint>(130, 90),
+            ],
+          },
+        ],
+        opts,
+      ) as [ExcalidrawArrowElement];
+
+      expect(arrow.x).toBe(40);
+      expect(arrow.y).toBe(60);
+      expect(arrow.points).toEqual([
+        pointFrom<LocalPoint>(0, 0),
+        pointFrom<LocalPoint>(100, 50),
+      ]);
+      expect(arrow.width).toBe(100);
+      expect(arrow.height).toBe(50);
+    });
+
+    it("should shift elbow arrow fixedSegments when normalizing unnormalized points", () => {
+      const skeleton = {
+        type: "arrow",
+        x: 10,
+        y: 20,
+        elbowed: true,
+        points: [
+          pointFrom<LocalPoint>(30, 40),
+          pointFrom<LocalPoint>(30, 90),
+          pointFrom<LocalPoint>(130, 90),
+          pointFrom<LocalPoint>(130, 140),
+        ],
+        fixedSegments: [
+          {
+            index: 2,
+            start: pointFrom<LocalPoint>(30, 90),
+            end: pointFrom<LocalPoint>(130, 90),
+          },
+        ],
+      } as const;
+      const [arrow] = convertToExcalidrawElements(
+        [skeleton as unknown as ExcalidrawElementSkeleton],
+        opts,
+      ) as [ExcalidrawElbowArrowElement];
+
+      expect(arrow.x).toBe(40);
+      expect(arrow.y).toBe(60);
+      expect(arrow.points[0]).toEqual([0, 0]);
+      expect(arrow.fixedSegments).toEqual([
+        {
+          index: 2,
+          start: pointFrom<LocalPoint>(0, 50),
+          end: pointFrom<LocalPoint>(100, 50),
+        },
+      ]);
+    });
+
+    it("should handle empty points on line and arrow skeletons without non-finite dimensions", () => {
+      const [line, arrow] = convertToExcalidrawElements(
+        [
+          { type: "line", x: 10, y: 20, points: [] },
+          { type: "arrow", x: 30, y: 40, points: [] },
+        ],
+        opts,
+      ) as [ExcalidrawLinearElement, ExcalidrawArrowElement];
+
+      expect(Number.isFinite(line.width)).toBe(true);
+      expect(Number.isFinite(line.height)).toBe(true);
+      expect(Number.isFinite(arrow.width)).toBe(true);
+      expect(Number.isFinite(arrow.height)).toBe(true);
+    });
   });
 });
