@@ -1,0 +1,21 @@
+name: Lint Helm chart
+
+on:
+  pull_request:
+    paths:
+      - "charts/**"
+      - ".github/workflows/lint-chart.yml"
+
+jobs:
+  lint-chart:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      # helm is preinstalled on GitHub-hosted runners
+      - name: Lint
+        run: helm lint --strict charts/excalidraw
+      - name: Render with defaults
+        run: helm template excalidraw charts/excalidraw
+      - name: Render with an Ingress
+        run: helm template excalidraw charts/excalidraw --set ingress.enabled=true --set ingress.className=traefik

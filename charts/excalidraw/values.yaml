@@ -1,0 +1,48 @@
+# Number of pods. The client is static files served by nginx, so any number works.
+replicaCount: 1
+
+image:
+  repository: excalidraw/excalidraw
+  # Only "latest" is published. Defaults to the chart's appVersion.
+  tag: ""
+  # Pin the image, e.g. "sha256:f7ee19...". When set, the tag is ignored.
+  digest: ""
+  # Empty leaves the Kubernetes default: Always for "latest", IfNotPresent otherwise.
+  pullPolicy: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+securityContext: {}
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  # e.g. "traefik" on k3s, or "nginx".
+  className: ""
+  annotations: {}
+  hosts:
+    - host: excalidraw.local
+      paths:
+        - path: /
+          pathType: Prefix
+  # - secretName: excalidraw-tls
+  #   hosts:
+  #     - excalidraw.local
+  tls: []
+
+# e.g. requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi }
+resources: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

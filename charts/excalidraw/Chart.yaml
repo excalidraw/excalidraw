@@ -1,0 +1,16 @@
+apiVersion: v2
+name: excalidraw
+description: Self-host the Excalidraw client on Kubernetes
+type: application
+# Version of the chart. Bump it on every change to the chart.
+version: 0.1.0
+# The Docker image is published with the "latest" tag only.
+appVersion: "latest"
+home: https://excalidraw.com
+icon: https://excalidraw.com/apple-touch-icon.png
+sources:
+  - https://github.com/excalidraw/excalidraw
+keywords:
+  - excalidraw
+  - whiteboard
+  - diagrams
