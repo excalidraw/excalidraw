@@ -21,6 +21,8 @@ import type {
   ExcalidrawTextElement,
 } from "@excalidraw/element/types";
 
+import { copyText } from "../actions/actionClipboard";
+import * as clipboardModule from "../clipboard";
 import { createPasteEvent, serializeAsClipboardJSON } from "../clipboard";
 
 import { Excalidraw } from "../index";
@@ -487,6 +489,32 @@ describe("paste multiline text", () => {
     expect((await getToastAction()).textContent).toBe(
       "Split into separate text elements",
     );
+  });
+});
+
+describe("Copy text", () => {
+  it("copies the source of a wrapped text without visual line breaks", async () => {
+    API.setAppState({
+      width: 1000,
+      zoom: { value: 8 as NormalizedZoomValue },
+    });
+    const source = "ABCD1234".repeat(10);
+    pasteWithCtrlCmdShiftV(source);
+    await waitFor(() => expect(h.elements).toHaveLength(1));
+
+    const text = API.getSelectedElement() as ExcalidrawTextElement;
+    expect(text.text).toContain("\n");
+    expect(text.originalText).toBe(source);
+
+    const copy = vi
+      .spyOn(clipboardModule, "copyTextToSystemClipboard")
+      .mockResolvedValue();
+    try {
+      API.executeAction(copyText);
+      expect(copy).toHaveBeenCalledWith(source);
+    } finally {
+      copy.mockRestore();
+    }
   });
 });
 
