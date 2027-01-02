@@ -11,7 +11,8 @@ import {
 import { Excalidraw } from "../index";
 
 import { API } from "./helpers/api";
-import { render } from "./test-utils";
+import { UI } from "./helpers/ui";
+import { act, render } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 
 const { h } = window;
@@ -213,5 +214,154 @@ describe("secondary-button pan", () => {
     fireEvent.contextMenu(canvas(), at(100, 100));
     fireEvent.pointerUp(window, { ...at(100, 100), buttons: 0 });
     expect(h.state.contextMenu).toBe(null);
+  });
+});
+
+describe("hand tool pan and stale pointer cleanup (#11624)", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  const drawFreedrawStroke = (
+    pointerType: "pen" | "mouse",
+    pointerId: number,
+  ) => {
+    UI.clickTool("freedraw");
+    const opts = {
+      pointerId,
+      pointerType,
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+    };
+    fireEvent.pointerDown(canvas(), { ...opts, clientX: 20, clientY: 20 });
+    fireEvent.pointerMove(canvas(), { ...opts, clientX: 80, clientY: 80 });
+    fireEvent.pointerUp(canvas(), {
+      ...opts,
+      buttons: 0,
+      clientX: 80,
+      clientY: 80,
+    });
+  };
+
+  it("allows drawing after hand-tool pen pan when pointerup lands on window", () => {
+    UI.clickTool("hand");
+    const panOpts = {
+      pointerId: 1,
+      pointerType: "pen",
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+    };
+    fireEvent.pointerDown(canvas(), { ...panOpts, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(canvas(), { ...panOpts, clientX: 90, clientY: 70 });
+    fireEvent.pointerUp(window, {
+      ...panOpts,
+      buttons: 0,
+      clientX: 90,
+      clientY: 70,
+    });
+
+    drawFreedrawStroke("pen", 2);
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0].type).toBe("freedraw");
+  });
+
+  it("allows drawing after hand-tool pen pan loses pointer capture without pointerup", () => {
+    UI.clickTool("hand");
+    const panOpts = {
+      pointerId: 3,
+      pointerType: "pen",
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+    };
+    fireEvent.pointerDown(canvas(), { ...panOpts, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(canvas(), { ...panOpts, clientX: 90, clientY: 70 });
+    act(() => {
+      fireEvent(
+        canvas(),
+        Object.assign(new Event("lostpointercapture", { bubbles: false }), {
+          pointerId: 3,
+          pointerType: "pen",
+        }),
+      );
+    });
+
+    drawFreedrawStroke("pen", 4);
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0].type).toBe("freedraw");
+  });
+
+  it("allows drawing after window blur interrupts a hand-tool pen pan", () => {
+    UI.clickTool("hand");
+    const panOpts = {
+      pointerId: 5,
+      pointerType: "pen",
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+    };
+    fireEvent.pointerDown(canvas(), { ...panOpts, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(canvas(), { ...panOpts, clientX: 90, clientY: 70 });
+    fireEvent.blur(window);
+
+    drawFreedrawStroke("pen", 6);
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0].type).toBe("freedraw");
+  });
+
+  it("allows drawing when a new pen stroke follows a hand-tool pan with a missed pointerup", () => {
+    UI.clickTool("hand");
+    const panOpts = {
+      pointerId: 7,
+      pointerType: "pen",
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+    };
+    fireEvent.pointerDown(canvas(), { ...panOpts, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(canvas(), { ...panOpts, clientX: 90, clientY: 70 });
+
+    drawFreedrawStroke("pen", 8);
+    expect(h.elements).toHaveLength(1);
+    expect(h.elements[0].type).toBe("freedraw");
+  });
+
+  it("preserves two-finger touch pinch-zoom even when starting in hand tool", () => {
+    UI.clickTool("hand");
+    const startZoom = h.state.zoom.value;
+    fireEvent.pointerDown(canvas(), {
+      pointerId: 10,
+      pointerType: "touch",
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerDown(canvas(), {
+      pointerId: 11,
+      pointerType: "touch",
+      button: POINTER_BUTTON.MAIN,
+      buttons: 1,
+      clientX: 140,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(canvas(), {
+      pointerId: 11,
+      pointerType: "touch",
+      clientX: 180,
+      clientY: 100,
+    });
+    expect(h.state.zoom.value).toBeGreaterThan(startZoom);
+    fireEvent.pointerUp(canvas(), {
+      pointerId: 10,
+      pointerType: "touch",
+      buttons: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerUp(canvas(), {
+      pointerId: 11,
+      pointerType: "touch",
+      buttons: 0,
+      clientX: 180,
+      clientY: 100,
+    });
   });
 });

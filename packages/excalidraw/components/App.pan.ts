@@ -254,6 +254,7 @@ export class AppPan {
         );
         app.ownerWindow.removeEventListener(EVENT.POINTER_MOVE, onPointerMove);
         app.ownerWindow.removeEventListener(EVENT.POINTER_UP, teardown);
+        app.ownerWindow.removeEventListener(EVENT.POINTER_CANCEL, teardown);
         app.ownerWindow.removeEventListener(EVENT.BLUR, teardown);
         onPointerMove.flush();
 
@@ -283,6 +284,7 @@ export class AppPan {
       passive: true,
     });
     app.ownerWindow.addEventListener(EVENT.POINTER_UP, teardown);
+    app.ownerWindow.addEventListener(EVENT.POINTER_CANCEL, teardown);
     return true;
   };
 }
