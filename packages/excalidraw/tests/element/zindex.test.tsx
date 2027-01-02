@@ -640,6 +640,24 @@ describe("z-index manipulation", () => {
     });
   });
 
+  it("preserves order across gaps and deleted elements when moving to either end", () => {
+    assertZindex({
+      elements: [
+        { id: "A" },
+        { id: "B", isSelected: true },
+        { id: "C", isDeleted: true },
+        { id: "D", isSelected: true },
+        { id: "E" },
+        { id: "F", isSelected: true },
+        { id: "G" },
+      ],
+      operations: [
+        [actionBringToFront, ["A", "E", "G", "B", "C", "D", "F"]],
+        [actionSendToBack, ["B", "C", "D", "F", "A", "E", "G"]],
+      ],
+    });
+  });
+
   it("bring to front", () => {
     assertZindex({
       elements: [
