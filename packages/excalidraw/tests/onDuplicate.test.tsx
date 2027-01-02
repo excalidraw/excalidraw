@@ -162,6 +162,31 @@ describe("props.onDuplicate returning new objects for duplicates", () => {
     ]);
   });
 
+  it("keeps shapes on the grid when alt-dragging them with a freehand stroke", () => {
+    API.setAppState({ gridModeEnabled: true, gridSize: 20 });
+    const rectangle = API.createElement({
+      type: "rectangle",
+      x: 100,
+      y: 100,
+      width: 80,
+      height: 80,
+      backgroundColor: "red",
+    });
+    const stroke = API.createElement({
+      type: "freedraw",
+      x: 53,
+      y: 67,
+      points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(20, 10)],
+    });
+    API.setElements([rectangle, stroke]);
+    API.setSelectedElements([rectangle, stroke]);
+
+    altDrag(rectangle, 84);
+
+    expect(getCloneByOrigId(rectangle.id)).toMatchObject({ x: 180, y: 180 });
+    expect(getCloneByOrigId(stroke.id)).toMatchObject({ x: 133, y: 147 });
+  });
+
   it("alt-drag of a container with bound text", () => {
     const [container, text] = API.createTextContainer();
     API.setElements([container, text]);
