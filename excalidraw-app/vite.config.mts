@@ -289,6 +289,17 @@ export default defineConfig(({ mode }) => {
           ],
           runtimeCaching: [
             {
+              // the module that draws with the GPU: offline the canvas would
+              // be drawn in 2D without it
+              urlPattern: new RegExp("/renderer-[^/]+\\.wasm$"),
+              handler: "CacheFirst",
+              options: {
+                cacheName: "blood-renderer",
+                // that of the last deploy, too, for tabs still open
+                expiration: { maxEntries: 2 },
+              },
+            },
+            {
               urlPattern: new RegExp(".+.woff2"),
               handler: "CacheFirst",
               options: {

@@ -151,12 +151,22 @@ class Core {
   }
 }
 
-const loadCore = async () => {
-  const { instance } = await WebAssembly.instantiateStreaming(
+let compiled: Promise<WebAssembly.Module> | null = null;
+
+/** Kept for other editors, and for starting over: by then the host may have a new version, and this file be gone. */
+const compile = () => {
+  compiled ??= WebAssembly.compileStreaming(
     // Written like this, bundlers find the file and serve it. The package has it at the same place, see buildPackage.js.
     fetch(new URL("./renderer.wasm", import.meta.url)),
-    {},
-  );
+  ).catch((error) => {
+    compiled = null;
+    throw error;
+  });
+  return compiled;
+};
+
+const loadCore = async () => {
+  const instance = await WebAssembly.instantiate(await compile(), {});
   const core = new Core(instance.exports);
   core.h = core.x.rd_new();
   return core;
