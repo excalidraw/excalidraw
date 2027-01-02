@@ -40,7 +40,7 @@
     "strokeStyle_solid": "Dolu",
     "strokeStyle_dashed": "Kesik çizgili",
     "strokeStyle_dotted": "Noktalı",
-    "sloppiness": "Üstün körülük",
+    "sloppiness": "Üstünkörülük",
     "pressure": "Basınç",
     "pressure_constant": "Sabit",
     "pressure_variable": "Değişken",
@@ -126,7 +126,7 @@
     "libraries": "Kütüphanelere gözat",
     "loadingScene": "Sahne yükleniyor…",
     "loadScene": "Dosyadan sahne yükle",
-    "arrange": "Düzenle",
+    "arrange": "Yerleşim",
     "align": "Hizala",
     "alignTop": "Yukarı hizala",
     "alignBottom": "Aşağı hizala",
@@ -197,7 +197,7 @@
     "unCroppedDimension": "Kırpılmamış ölçüler",
     "copyElementLink": "Bağlantıyı nesneye kopyala",
     "linkToElement": "Nesneye bağlantıla",
-    "wrapSelectionInFrame": "Seçimi karede kaydır",
+    "wrapSelectionInFrame": "Seçimi çerçeveye al",
     "removeFrame": "Çerçeveyi kaldır",
     "toggleWrap": "Seçimi çerçevele veya çerçeveden çıkar",
     "tab": "Sekme",
@@ -362,7 +362,7 @@
     "hand": "El (hareket aracı)",
     "extraTools": "Daha fazla araç",
     "mermaidToExcalidraw": "Mermaid'den Excalidraw'a",
-    "convertElementType": "Şekil türünü aç/kapat"
+    "convertElementType": "Şekil türünü değiştir"
   },
   "bucketfill": {
     "noRegion": "Burada doldurulacak kapalı bir alan bulunamadı.",

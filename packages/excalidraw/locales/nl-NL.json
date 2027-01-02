@@ -151,7 +151,7 @@
     "increaseFontSize": "Letters vergroten",
     "unbindText": "Ontkoppel tekst",
     "bindText": "Koppel tekst aan de container",
-    "createContainerFromText": "Regelterugloop binnen een container",
+    "createContainerFromText": "Tekst in een container plaatsen",
     "link": {
       "edit": "Wijzig link",
       "editEmbed": "Bewerken van insluitbare link",
@@ -163,7 +163,7 @@
       "goToElement": "Ga naar doelelement"
     },
     "lineEditor": {
-      "edit": "Bewerk regel",
+      "edit": "Lijn bewerken",
       "editArrow": "Pijl bewerken"
     },
     "polygon": {
@@ -197,9 +197,9 @@
     "unCroppedDimension": "Niet bijgesneden dimensie",
     "copyElementLink": "Kopieer link naar object",
     "linkToElement": "Link naar object",
-    "wrapSelectionInFrame": "Regelterugloop selectie binnen kader",
+    "wrapSelectionInFrame": "Selectie in een kader plaatsen",
     "removeFrame": "Kader verwijderen",
-    "toggleWrap": "Regelterugloop selectie aan/uit",
+    "toggleWrap": "Selectie in een kader plaatsen of eruit halen",
     "tab": "Tab",
     "shapeSwitch": "Verander vorm",
     "preferences": "Voorkeuren",
@@ -362,7 +362,7 @@
     "hand": "Hand (panning tool)",
     "extraTools": "Meer tools",
     "mermaidToExcalidraw": "Mermaid naar Excalidraw",
-    "convertElementType": "Vorm type in-/uitschakelen"
+    "convertElementType": "Vormtype wisselen"
   },
   "bucketfill": {
     "noRegion": "Ik kon hier geen afgesloten gebied vinden om te vullen.",
@@ -474,10 +474,10 @@
   "helpDialog": {
     "blog": "Lees onze blog",
     "click": "klik",
-    "deepSelect": "Deep selecteer",
+    "deepSelect": "Diep selecteren",
     "deepBoxSelect": "Diep selecteren binnen het kader en slepen voorkomen",
     "createFlowchart": "Maak een flowchart van een generiek element",
-    "navigateFlowchart": "Navigeer naar een flowchart",
+    "navigateFlowchart": "Door een stroomdiagram navigeren",
     "curvedArrow": "Gebogen pijl",
     "curvedLine": "Kromme lijn",
     "documentation": "Documentatie",
@@ -603,7 +603,7 @@
   },
   "stats": {
     "angle": "Hoek",
-    "arcSweep": "Vegen",
+    "arcSweep": "Booghoek",
     "arcStart": "Begin",
     "arcShowInDegrees": "{{property}} (klik voor graden)",
     "arcShowInPercent": "{{property}} (klik voor percentage)",

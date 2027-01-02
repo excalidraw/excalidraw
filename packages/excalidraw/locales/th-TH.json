@@ -10,7 +10,7 @@
     "pasteCharts": "วางแผนภูมิ",
     "chartType_bar": "แผนภูมิแท่ง",
     "chartType_line": "แผนภูมิเส้น",
-    "chartType_radar": "แผนภูมิแท่ง",
+    "chartType_radar": "แผนภูมิเรดาร์",
     "chartType_plaintext": "ข้อความธรรมดา",
     "selectAll": "เลือกทั้งหมด",
     "multiSelect": "เพิ่มองค์ประกอบในการเลือก",
@@ -20,7 +20,7 @@
     "copyAsPng": "คัดลองไปยังคลิปบอร์ดเป็น PNG",
     "copyAsSvg": "คัดลองไปยังคลิปบอร์ดเป็น SVG",
     "copyText": "คัดลองไปยังคลิปบอร์ดเป็นข้อความ",
-    "copySource": "คัดลอกไปยังคลิปบอร์ด",
+    "copySource": "คัดลอกซอร์สโค้ดไปยังคลิปบอร์ด",
     "convertToCode": "แปลงไปยังโค้ด",
     "bringForward": "นำขึ้นข้างบน",
     "sendToBack": "ย้ายไปข้างล่าง",
@@ -84,7 +84,7 @@
     "medium": "กลาง",
     "large": "ใหญ่",
     "veryLarge": "ใหญ่มาก",
-    "solid": "เส้นทึบ",
+    "solid": "สีทึบ",
     "hachure": "เส้นลายขวานสับ",
     "zigzag": "ซิกแซก",
     "crossHatch": "เครื่องหมายไขว้",
@@ -178,7 +178,7 @@
       "unlockAll": "ปลดล็อกทั้งหมด"
     },
     "statusPublished": "เผยแพร่",
-    "sidebarLock": "ปิดแถบด้านข้างเอาไว้",
+    "sidebarLock": "เปิดแถบด้านข้างค้างไว้",
     "selectAllElementsInFrame": "เลือกองค์ประกอบทั้งหมดในกรอบ",
     "removeAllElementsFromFrame": "ลบองค์ประกอบทั้งหมดในกรอบ",
     "eyeDropper": "เลือกสีผืนผ้าใบ",
@@ -231,7 +231,7 @@
     }
   },
   "search": {
-    "title": "ใช้บนผืนผ้าใบ",
+    "title": "ค้นหาบนผืนผ้าใบ",
     "noMatch": "ไม่พบรายการที่ตรงกัน...",
     "singleResult": "ผลลัพธ์",
     "multipleResults": "ผลลัพธ์",
@@ -466,7 +466,7 @@
     "disk_button": "บันทึกเป็นไฟล์",
     "link_title": "ลิงก์ที่สามารถแชร์ได้",
     "link_details": "ส่งออกเป็นลิงก์แบบอ่านอย่างเดียว",
-    "link_button": "ส่งออกไปยังไฟล์",
+    "link_button": "ส่งออกเป็นลิงก์",
     "excalidrawplus_description": "บันทึกฉากไปยังพื้นที่ทำงาน Excalidraw+ ของคุณ",
     "excalidrawplus_button": "ส่งออก",
     "excalidrawplus_exportError": "ไม่สามารถส่งออกไปที่ Excalidraw+ ได้ในขณะนี้"
@@ -474,7 +474,7 @@
   "helpDialog": {
     "blog": "อ่านบล็อกของพวกเรา",
     "click": "คลิก",
-    "deepSelect": "การเลือเชิงลึก",
+    "deepSelect": "การเลือกเชิงลึก",
     "deepBoxSelect": "เลือกเชิงลึกภายในกรอบการเลือก และป้องกันการลาก",
     "createFlowchart": "สร้างผังงานจากองค์ประกอบทั่วไป",
     "navigateFlowchart": "นำทางในผังงาน",
@@ -585,7 +585,7 @@
       "embedScene": "ข้อมูลฉากจะถูกบันทึกลงในไฟล์ PNG/SVG ที่ส่งออก เพื่อให้กู้คืนฉากจากไฟล์นั้นได้\nจะทำให้ไฟล์ที่ส่งออกมีขนาดใหญ่ขึ้น"
     },
     "title": {
-      "exportToPng": "ส่งออกไปเป็น SVG",
+      "exportToPng": "ส่งออกไปเป็น PNG",
       "exportToSvg": "ส่งออกไปเป็น SVG",
       "copyPngToClipboard": "คัดลอก PNG ไปยังคลิปบอร์ด",
       "copySvgToClipboard": "คัดลอก SVG ไปยังคลิปบอร์ด"
@@ -676,7 +676,7 @@
     "color": "สี",
     "mostUsedCustomColors": "สีกำหนดเองที่ใช้บ่อยที่สุด",
     "colors": "สี",
-    "shades": "รูปร่าง",
+    "shades": "เฉดสี",
     "hexCode": "Hex code",
     "noShades": "ไม่มีเฉดสีสำหรับสีนี้",
     "invalidColor": "สีไม่ถูกต้อง",

@@ -85,7 +85,7 @@
     "large": "Grande",
     "veryLarge": "Muy grande",
     "solid": "Sólido",
-    "hachure": "Folleto",
+    "hachure": "Rayado",
     "zigzag": "Zigzag",
     "crossHatch": "Rayado transversal",
     "thin": "Fino",
@@ -197,7 +197,7 @@
     "unCroppedDimension": "Dimensión no recortada",
     "copyElementLink": "Copiar enlace al objeto",
     "linkToElement": "Enlace al objeto",
-    "wrapSelectionInFrame": "Ajustar la selección en el marco",
+    "wrapSelectionInFrame": "Colocar la selección en un marco",
     "removeFrame": "Quitar marco",
     "toggleWrap": "Envolver o desenvolver la selección",
     "tab": "Tabulador",
@@ -351,8 +351,8 @@
     "lock": "Mantener la herramienta seleccionada activa después de dibujar",
     "penMode": "Modo Lápiz - previene toque",
     "link": "Añadir / Actualizar enlace para una forma seleccionada",
-    "eraser": "Borrar",
-    "frame": "Herramienta Estructura",
+    "eraser": "Borrador",
+    "frame": "Herramienta de marco",
     "magicframe": "Esquema a código",
     "stickynote": "Nota adhesiva",
     "embeddable": "Incrustar Web",
@@ -446,7 +446,7 @@
   "roomDialog": {
     "desc_intro": "Invita a gente a colaborar en tu dibujo.",
     "desc_privacy": "No te preocupes, la sesión está encriptada de extremo a extremo y es totalmente privada. Ni siquiera nuestro servidor puede ver lo que dibujas.",
-    "button_startSession": "Iniciar sesión",
+    "button_startSession": "Empezar sesión",
     "button_stopSession": "Detener sesión",
     "desc_inProgressIntro": "La sesión de colaboración en vivo está ahora en progreso.",
     "desc_shareLink": "Comparte este enlace con cualquier persona con quien quieras colaborar:",
@@ -627,7 +627,7 @@
     "copyStyles": "Estilos copiados.",
     "copyToClipboard": "Copiado en el portapapeles.",
     "copyToClipboardAsPng": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
-    "copyToClipboardAsSvg": "Copiado {{exportSelection}} al portapapeles como PNG\n({{exportColorScheme}})",
+    "copyToClipboardAsSvg": "Copiado {{exportSelection}} al portapapeles como SVG\n({{exportColorScheme}})",
     "fileSaved": "Archivo guardado.",
     "fileSavedToFilename": "Guardado en {filename}",
     "canvas": "lienzo",
@@ -767,7 +767,7 @@
     "retry": "Reintentar",
     "errors": {
       "promptTooShort": "El mensaje es demasiado corto (mínimo {{min}} caracteres)",
-      "promptTooLong": "El mensaje es demasiado largo (máximo {{mix}} caracteres)",
+      "promptTooLong": "El mensaje es demasiado largo (máximo {{max}} caracteres)",
       "generationFailed": "Generación fallida",
       "invalidDiagram": "Se generó un diagrama inválido :(. Puedes editarlo manualmente, intentar nuevamente con la corrección automática o probar con otro mensaje.",
       "fixInMermaid": "Editar Mermaid manualmente →",
@@ -779,7 +779,7 @@
     "rateLimit": {
       "messageLimit": "Has alcanzado el límite de IA en el plan gratuito. Prueba Excalidraw+ para obtener más o vuelve mañana.",
       "generalRateLimit": "Espera un momento, ¡vas demasiado rápido para nosotros! Por favor, espera un instante antes de intentarlo de nuevo.",
-      "messageLimitInputPlaceholder": "Has alcanzado tu límite de mensajes\n"
+      "messageLimitInputPlaceholder": "Has alcanzado tu límite de mensajes"
     },
     "upsellBtnLabel": "Actualizar a Plus"
   },

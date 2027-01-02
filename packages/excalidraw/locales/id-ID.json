@@ -69,7 +69,7 @@
     "arrowhead_cardinality_zero_or_one": "kardinalitas (nol atau tidak ada)",
     "arrowhead_cardinality_zero_or_many": "kardinalitas (nol atau banyak)",
     "more_options": "Pilihan lain",
-    "cardinality": "kardinalitas ",
+    "cardinality": "Kardinalitas",
     "arrowtypes": "Jenis panah",
     "arrowtype_sharp": "Panah runcing",
     "arrowtype_round": "Panah melengkung",
@@ -88,7 +88,7 @@
     "hachure": "Garis-garis",
     "zigzag": "Bentuk Z",
     "crossHatch": "Asiran silang",
-    "thin": "Lembut",
+    "thin": "Tipis",
     "bold": "Tebal",
     "left": "Kiri",
     "center": "Tengah",
@@ -163,7 +163,7 @@
       "goToElement": "Ke unsur sasaran"
     },
     "lineEditor": {
-      "edit": "Edit tautan",
+      "edit": "Edit garis",
       "editArrow": "Ubah Panah"
     },
     "polygon": {
@@ -201,7 +201,7 @@
     "removeFrame": "Hapus bingkai",
     "toggleWrap": "Bungkus atau lepas bungkus pilihan",
     "tab": "Tab",
-    "shapeSwitch": "Keputusan",
+    "shapeSwitch": "Ganti bentuk",
     "preferences": "Preferensi",
     "preferences_toolLock": "Kunci alat",
     "boxSelectionMode": "Pilih jika",
@@ -579,7 +579,7 @@
       "darkMode": "Mode gelap",
       "embedScene": "Sertakan data gambar",
       "scale": "Skala",
-      "padding": "Lapisan"
+      "padding": "Jarak tepi"
     },
     "tooltip": {
       "embedScene": "Data pemandangan akan diekspor ke bentuk PNG/SVG sehingga pemandangan dapat dipulihkan darinya.\nUkuran berkas ekspor akan membesar."
@@ -623,7 +623,7 @@
     "width": "Lebar"
   },
   "toast": {
-    "addedToLibrary": "Tambahkan ke pustaka",
+    "addedToLibrary": "Ditambahkan ke pustaka",
     "copyStyles": "Gaya tersalin.",
     "copyToClipboard": "Tersalin ke papan klip.",
     "copyToClipboardAsPng": "Tersalin {{exportSelection}} ke clipboard sebagai PNG\n({{exportColorScheme}})",
@@ -706,12 +706,12 @@
       "loadFromFile": {
         "title": "Muat dari file",
         "button": "Muat dari file",
-        "description": "Memuat dari file yang akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
+        "description": "Memuat dari file akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
       },
       "shareableLink": {
         "title": "Muat dari link",
         "button": "Ganti konten saya",
-        "description": "Memuat dari file yang akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
+        "description": "Memuat gambar eksternal akan <bold>menggantikan konten Anda sekarang</bold>.<br></br>Anda dapat mencadangkan gambar anda dulu menggunakan opsi-opsi ini."
       }
     }
   },

@@ -167,7 +167,7 @@
       "editArrow": "Editar seta"
     },
     "polygon": {
-      "breakPolygon": "Parar polígono",
+      "breakPolygon": "Abrir polígono",
       "convertToPolygon": "Converter para polígono"
     },
     "convertToPieSlice": "Converter em fatia de pizza",
@@ -197,9 +197,9 @@
     "unCroppedDimension": "Dimensão sem recortes",
     "copyElementLink": "Copiar link para o objeto",
     "linkToElement": "Links para o objeto",
-    "wrapSelectionInFrame": "Ajustar seleção no frame",
+    "wrapSelectionInFrame": "Colocar a seleção em um quadro",
     "removeFrame": "Remover quadro",
-    "toggleWrap": "Alternar quebra de linha",
+    "toggleWrap": "Colocar a seleção em um quadro ou removê-la dele",
     "tab": "Aba",
     "shapeSwitch": "Trocar forma",
     "preferences": "Preferências",
@@ -207,7 +207,7 @@
     "boxSelectionMode": "Selecionar por",
     "boxSelectionContain": "Conter",
     "boxSelectionOverlap": "Sobrepor",
-    "arrowBinding": "Atalho de flecha",
+    "arrowBinding": "Vinculação de setas",
     "midpointSnapping": "Encaixar em pontos intermediários",
     "showHints": "Dicas da barra de ferramentas",
     "inputDevice": "Entrada",
@@ -667,7 +667,7 @@
     },
     "defaults": {
       "menuHint": "Exportar, preferências e mais...",
-      "center_heading": "Diagramas, Feito. Simples.",
+      "center_heading": "Diagramas. Feitos. Simples.",
       "toolbarHint": "Escolha uma ferramenta e comece a desenhar!",
       "helpHint": "Atalhos e ajuda"
     }
@@ -689,7 +689,7 @@
       "exportToImage": {
         "title": "Exportar como imagem",
         "button": "Exportar como imagem",
-        "description": "Exportar os dados da cena para um arquivo que você poderá importar mais tarde."
+        "description": "Exportar os dados da cena como uma imagem que você poderá importar mais tarde."
       },
       "saveToDisk": {
         "title": "Salvar no computador",

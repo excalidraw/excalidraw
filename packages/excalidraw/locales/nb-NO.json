@@ -151,7 +151,7 @@
     "increaseFontSize": "Øk skriftstørrelse",
     "unbindText": "Avbind tekst",
     "bindText": "Bind tekst til beholderen",
-    "createContainerFromText": "La tekst flyte i en beholder",
+    "createContainerFromText": "Legg teksten i en beholder",
     "link": {
       "edit": "Rediger lenke",
       "editEmbed": "Rediger innebyggbar lenke",
@@ -197,7 +197,7 @@
     "unCroppedDimension": "Ikke-beskåret dimensjon",
     "copyElementLink": "Kopier lenke til objekt",
     "linkToElement": "Lenke til objekt",
-    "wrapSelectionInFrame": "Brekk om utvalg i ramme",
+    "wrapSelectionInFrame": "Legg utvalget i en ramme",
     "removeFrame": "Fjern rammen",
     "toggleWrap": "Pakk utvalg inn eller ut",
     "tab": "Fane",
@@ -689,7 +689,7 @@
       "exportToImage": {
         "title": "Eksporter som bilde",
         "button": "Eksporter som bilde",
-        "description": "Eksporter scene-dataene til en fil som du kan importere fra senere."
+        "description": "Eksporter scene-dataene som et bilde du kan importere fra senere."
       },
       "saveToDisk": {
         "title": "Lagre til disk",

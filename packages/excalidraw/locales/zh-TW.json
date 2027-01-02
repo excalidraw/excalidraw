@@ -107,7 +107,7 @@
     "actions": "動作",
     "language": "語言",
     "liveCollaboration": "即時協作...",
-    "duplicateSelection": "複製",
+    "duplicateSelection": "建立複本",
     "untitled": "無標題",
     "name": "名稱",
     "yourName": "你的名稱",
@@ -623,9 +623,9 @@
     "width": "寬度"
   },
   "toast": {
-    "addedToLibrary": "加入資料庫",
+    "addedToLibrary": "已加入資料庫",
     "copyStyles": "已複製樣式",
-    "copyToClipboard": "複製至剪貼簿。",
+    "copyToClipboard": "已複製至剪貼簿。",
     "copyToClipboardAsPng": "以 PNG 格式將 {{exportSelection}} 複製至剪貼簿\n({{exportColorScheme}})",
     "copyToClipboardAsSvg": "以 SVG 格式將 {{exportSelection}} 複製至剪貼簿\n({{exportColorScheme}})",
     "fileSaved": "已儲存檔案。",

@@ -151,7 +151,7 @@
     "increaseFontSize": "Handitu letra tamaina",
     "unbindText": "Askatu testua",
     "bindText": "Lotu testua edukiontziari",
-    "createContainerFromText": "Bilatu testua edukiontzi batean",
+    "createContainerFromText": "Bildu testua edukiontzi batean",
     "link": {
       "edit": "Editatu esteka",
       "editEmbed": "Editatu esteka kapsulagarria",
@@ -207,7 +207,7 @@
     "boxSelectionMode": "Hautatu",
     "boxSelectionContain": "Inguratzea",
     "boxSelectionOverlap": "Gainjartzea",
-    "arrowBinding": "Gezi azala",
+    "arrowBinding": "Gezien lotura",
     "midpointSnapping": "Lotu erdiko puntuetara",
     "showHints": "Tresna-barraren aholkuak",
     "inputDevice": "Sarrera-gailua",
@@ -446,7 +446,7 @@
   "roomDialog": {
     "desc_intro": "Gonbidatu jendea zure marrazkira.",
     "desc_privacy": "Lasai, sesioa encriptatua dago eta erabat pribatua da. Gure zerbitzarian ere ezin da ikusi zure marrazkia.",
-    "button_startSession": "Hasi saioa",
+    "button_startSession": "Abiarazi saioa",
     "button_stopSession": "Itxi saioa",
     "desc_inProgressIntro": "Zuzeneko lankidetza saioa abian da.",
     "desc_shareLink": "Partekatu esteka hau elkarlanean aritu nahi duzun edonorekin:",

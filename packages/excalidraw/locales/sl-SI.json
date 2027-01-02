@@ -149,7 +149,7 @@
     "excalidrawLib": "Knjižnica Excalidraw",
     "decreaseFontSize": "Zmanjšaj velikost pisave",
     "increaseFontSize": "Povečaj velikost pisave",
-    "unbindText": "Veži besedilo",
+    "unbindText": "Odveži besedilo",
     "bindText": "Veži besedilo na element",
     "createContainerFromText": "Zavij besedilo v vsebnik",
     "link": {

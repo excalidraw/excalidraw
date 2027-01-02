@@ -623,7 +623,7 @@
     "width": "宽度"
   },
   "toast": {
-    "addedToLibrary": "添加到素材库中",
+    "addedToLibrary": "已添加到素材库",
     "copyStyles": "样式已拷贝。",
     "copyToClipboard": "已复制到剪切板。",
     "copyToClipboardAsPng": "已将 {{exportSelection}} 作为 PNG 复制到剪贴板\n({{exportColorScheme}})",

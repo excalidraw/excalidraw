@@ -37,7 +37,7 @@
     "fill": "Kitöltés",
     "strokeWidth": "Körvonal vastagsága",
     "strokeStyle": "Körvonal stílusa",
-    "strokeStyle_solid": "Kitöltött",
+    "strokeStyle_solid": "Folytonos",
     "strokeStyle_dashed": "Szaggatott",
     "strokeStyle_dotted": "Pontozott",
     "sloppiness": "Stílus",
@@ -116,7 +116,7 @@
     "ungroup": "Csoportbontás",
     "collaborators": "Közreműködők",
     "you": "Te",
-    "toggleGrid": "Keresés törlése",
+    "toggleGrid": "Rács be/ki",
     "minimap": "Minitérkép",
     "zoom": "Nagyítás",
     "addToLibrary": "Hozzáadás a könyvtárhoz",
@@ -231,7 +231,7 @@
     }
   },
   "search": {
-    "title": "Rajzvászonon használt",
+    "title": "Keresés a rajzvásznon",
     "noMatch": "Nincs találat...",
     "singleResult": "találat",
     "multipleResults": "találat",

@@ -103,7 +103,7 @@
     "canvasBackground": "Arrière-plan du canevas",
     "drawingCanvas": "Zone de dessin",
     "clearCanvas": "Effacer la zone de dessin",
-    "layers": "Disposition",
+    "layers": "Calques",
     "actions": "Actions",
     "language": "Langue",
     "liveCollaboration": "Collaboration en direct...",
@@ -357,9 +357,9 @@
     "stickynote": "Note adhésive",
     "embeddable": "Intégration Web",
     "laser": "Pointeur laser",
-    "autoshape": "Dessiner pour façonner",
+    "autoshape": "Dessin vers forme",
     "bucketfill": "Remplissage du seau",
-    "hand": "Mains (outil de déplacement de la vue)",
+    "hand": "Main (outil de déplacement de la vue)",
     "extraTools": "Plus d'outils",
     "mermaidToExcalidraw": "De Mermaid à Excalidraw",
     "convertElementType": "Basculer le type de forme"
@@ -412,7 +412,7 @@
     "rotate": "Vous pouvez contraindre les angles en maintenant {{shortcut}} enfoncé pendant la rotation",
     "toggleArrowhead": "Double-cliquez pour basculer la tête de flèche",
     "lineEditor_info": "Maintenez {{shortcut_1}} et Double-cliquez ou appuyez sur {{shortcut_2}} pour modifier les points",
-    "lineEditor_line_info": "Double-cliquez ou appuyez sur {{shortcut}} pour modifier le texte",
+    "lineEditor_line_info": "Double-cliquez ou appuyez sur {{shortcut}} pour modifier les points",
     "lineEditor_pointSelected": "Appuyez sur {{shortcut_1}} pour supprimer le(s) point(s),\n{{shortcut_2}} pour dupliquer, ou faites glisser pour déplacer",
     "lineEditor_nothingSelected": "Sélectionnez un point à éditer (maintenez {{shortcut_1}} enfoncé pour en sélectionner plusieurs),\nou maintenez {{shortcut_2}} et cliquez pour ajouter de nouveaux points",
     "publishLibrary": "Publier votre propre bibliothèque",
@@ -673,7 +673,7 @@
     }
   },
   "colorPicker": {
-    "color": "Couleur ",
+    "color": "Couleur",
     "mostUsedCustomColors": "Couleurs personnalisées les plus fréquemment utilisées",
     "colors": "Couleurs",
     "shades": "Nuances",
