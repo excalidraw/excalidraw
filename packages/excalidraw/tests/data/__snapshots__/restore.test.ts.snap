@@ -414,7 +414,6 @@ exports[`restoreElements > should restore text element correctly with unknown fo
   "created": 1,
   "customData": undefined,
   "fillStyle": "solid",
-  "font": "10 unknown",
   "fontFamily": 5,
   "fontSize": 10,
   "frameId": null,

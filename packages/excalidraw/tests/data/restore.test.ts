@@ -227,6 +227,8 @@ describe("restoreElements", () => {
     it("should map legacy `font` names to built-in families", () => {
       const legacyElement = {
         ...API.createElement({ type: "text", text: "text" }),
+        fontSize: undefined,
+        fontFamily: undefined,
         font: "20px Virgil",
       };
 
@@ -243,6 +245,8 @@ describe("restoreElements", () => {
     it("should default unknown legacy `font` names", () => {
       const legacyElement = {
         ...API.createElement({ type: "text", text: "text" }),
+        fontSize: undefined,
+        fontFamily: undefined,
         font: "20px Random",
       };
 
@@ -283,6 +287,8 @@ describe("restoreElements", () => {
     });
 
     textElement.text = null;
+    delete textElement.fontSize;
+    delete textElement.fontFamily;
     textElement.font = "10 unknown";
 
     expect(textElement.isDeleted).toBe(false);
@@ -319,6 +325,66 @@ describe("restoreElements", () => {
     expect(restoredText.fontSize).toBe(20);
     expect(restoredText.fontFamily).toBe(FONT_FAMILY.Virgil);
     expect(restoredText.lineHeight).toBe(2.5);
+  });
+
+  it("should keep edits of text that still has the legacy font prop", () => {
+    const textElement = {
+      ...API.createElement({ type: "text", text: "hi" }),
+      fontSize: 36,
+      fontFamily: FONT_FAMILY.Excalifont,
+      font: "20px Virgil",
+    };
+
+    const restoredText = restore.restoreElements(
+      [textElement],
+      null,
+    )[0] as ExcalidrawTextElement;
+
+    expect(restoredText.fontSize).toBe(36);
+    expect(restoredText.fontFamily).toBe(FONT_FAMILY.Excalifont);
+    expect(restoredText).not.toHaveProperty("font");
+  });
+
+  it("should keep unknown keys of nested objects for forward compatibility", () => {
+    const binding = {
+      elementId: "rect",
+      mode: "orbit",
+      fixedPoint: [0.5, 1],
+      future: 1,
+    };
+
+    const [arrow, freedraw, ellipse] = restore.restoreElements(
+      [
+        {
+          ...API.createElement({ type: "arrow" }),
+          startBinding: binding,
+          endBinding: binding,
+        },
+        {
+          ...API.createElement({
+            type: "freedraw",
+            points: [pointFrom(0, 0), pointFrom(10, 10)],
+          }),
+          strokeOptions: {
+            variability: "constant",
+            streamline: 0.8,
+            future: 1,
+          },
+        },
+        {
+          ...API.createElement({ type: "ellipse" }),
+          arc: { start: 0, sweep: 1, future: 1 },
+        },
+      ] as any,
+      null,
+    );
+
+    expect(arrow).toMatchObject({
+      startBinding: { future: 1 },
+      endBinding: { future: 1 },
+    });
+    expect(freedraw).toMatchObject({ strokeOptions: { future: 1 } });
+    expect(ellipse).toMatchObject({ arc: { future: 1 } });
   });
 
   it("should fall back to the font line height when it can't be detected", () => {

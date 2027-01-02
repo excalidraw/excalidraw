@@ -181,6 +181,7 @@ import { getShortcutKey } from "../shortcut";
 import {
   getColorTargetAppStateUpdates,
   resolveColorTarget,
+  supportsColor,
 } from "./colorTargets";
 import { register } from "./register";
 
@@ -489,8 +490,7 @@ export const actionChangeBackgroundColor = register<
       });
     } else {
       nextElements = changeProperty(elements, appState, (el) =>
-        // a note's label passes the pick on to the note (below)
-        getColorTargetElement(el, "backgroundColor", elementsMap) === el
+        supportsColor(el, "backgroundColor")
           ? newElementWith(
               el,
               getColorUpdate(el, "backgroundColor", color, elementsMap),

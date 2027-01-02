@@ -284,6 +284,8 @@ const restoreFreedrawStrokeOptions = (
       : null;
 
   return {
+    // keep what a newer version may have added
+    ...options,
     variability: restoreStrokeVariability(options?.variability, "variable"),
     streamline: isFiniteNumber(options?.streamline)
       ? options?.streamline
@@ -392,10 +394,9 @@ const repairBinding = <T extends ExcalidrawArrowElement>(
       // (it's done in a separate pass)
       if (binding.elementId) {
         return {
-          elementId: binding.elementId,
-          mode: binding.mode,
+          ...binding,
           fixedPoint: normalizeFixedPoint(binding.fixedPoint),
-        } as FixedPointBinding | null;
+        };
       }
       return null;
     }
@@ -490,6 +491,8 @@ const restoreElementWithProperties = <
     boundElementIds?: readonly ExcalidrawElement["id"][];
     /** @deprecated */
     strokeSharpness?: StrokeRoundness;
+    /** @deprecated split into `fontSize` and `fontFamily` */
+    font?: string;
     /** @deprecated `movePoints()` option wrongly persisted on linear elements */
     moveMidPointsWithElement?: boolean | null;
   },
@@ -568,6 +571,7 @@ const restoreElementWithProperties = <
   // strip legacy props (migrated in previous steps)
   delete ret.strokeSharpness;
   delete ret.boundElementIds;
+  delete ret.font;
   // not an element prop, but used to leak onto linear elements
   delete ret.moveMidPointsWithElement;
 
@@ -599,8 +603,10 @@ export const restoreElement = (
         const [fontPx, _fontFamily]: [string, string] = (
           element as any
         ).font.split(" ");
-        fontSize = parseFloat(fontPx);
-        fontFamily = getFontFamilyByName(_fontFamily);
+        // `font` used to be kept on restore, so text edited since has all
+        // three, and `font` is the stale one
+        fontSize = element.fontSize ?? parseFloat(fontPx);
+        fontFamily = element.fontFamily ?? getFontFamilyByName(_fontFamily);
       }
       if (!isFiniteNumber(fontSize)) {
         fontSize = DEFAULT_FONT_SIZE;
@@ -772,10 +778,12 @@ export const restoreElement = (
       return handleOversizedLinearElements(normalizedRestoredElement);
     }
 
-    case "ellipse":
+    case "ellipse": {
+      const arc = normalizeEllipseArc(element.arc);
       return restoreElementWithProperties(element, {
-        arc: normalizeEllipseArc(element.arc),
+        arc: arc && { ...element.arc, ...arc },
       });
+    }
     // generic elements
     case "rectangle":
     case "diamond":
