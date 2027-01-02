@@ -26,6 +26,7 @@ export const languages: Language[] = [
     { code: "ca-ES", label: "Català" },
     { code: "cs-CZ", label: "Česky" },
     { code: "da-DK", label: "Dansk" },
+    { code: "de-CH", label: "Deutsch (Schweiz)" },
     { code: "de-DE", label: "Deutsch" },
     { code: "el-GR", label: "Ελληνικά" },
     { code: "es-ES", label: "Español" },
