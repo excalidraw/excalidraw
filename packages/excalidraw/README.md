@@ -112,7 +112,7 @@ These deep subpaths are for `import type` only. Runtime imports should come from
 For example:
 
 ```ts
-import { exportToSvg } from "@excalidraw/excalidraw";
+import { exportScene } from "@excalidraw/excalidraw";
 ```
 
 ## Self-hosting fonts
