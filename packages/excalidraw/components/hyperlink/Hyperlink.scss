@@ -68,3 +68,7 @@
     flex: 0 0 auto;
   }
 }
+
+.layer-ui__wrapper:has(.dropdown-menu) ~ .excalidraw-hyperlinkContainer {
+  z-index: calc(var(--zIndex-layerUI) - 1);
+}
