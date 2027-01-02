@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Look for one built from the same code
         id: built
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: built
           key: blood-module-${{ hashFiles('.github/workflows/build-blood-module.yml', 'packages/renderer/blood/**/*.blood', 'packages/renderer/blood/package.lock', 'packages/renderer/blood/build.sh') }}
@@ -63,6 +63,13 @@ jobs:
         run: |
           mkdir built
           OUT="$PWD/built" packages/renderer/blood/build.sh
+      # not with `actions/cache`: in a container it can't work out the key again at the end of the job
+      - name: Keep it for the next time
+        if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: built
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Compare
         run: |
           if ! cmp built/renderer.wasm packages/excalidraw/renderer/blood/renderer.wasm; then
