@@ -141,20 +141,17 @@ fn normal(code: u32) -> vec2f {
     let same = abs(ratio - 1.0) < 1e-4;
     let pen = (bitcast<vec2f>(r.a.xy) + row.xy) * s + cam.origin;
     if ((r.b.w & 11u) == 11u) {
-      // The sign of a link. Its corner is where it would be if it were upright, with its middle in the right place.
-      let all = turn(off / 32767.0, vec2f(0.0), by);
+      // The sign of a link. It stays upright, and its middle turns with the element.
       // As large at every zoom above 100%, and as far from the corner of the element: 8 to the right and up. Also during a zoom.
       let unit = min(cam.dpr / s, 1.0);
       let was = min(cam.dpr / made, 1.0);
       let now = size * ratio * (unit / was);
-      let first = pen + (size * ratio - now) * 0.5 + turn(vec2f(8.0, -8.0) * (unit - was) * s, vec2f(0.0), off / 32767.0);
-      if (all.x > 0.0 && abs(all.y) < 1e-4) {
-        p = select(first, floor(first + 0.5), same) + u * now;
-      } else {
+      var first = pen + (size * ratio - now) * 0.5 + turn(vec2f(8.0, -8.0) * (unit - was) * s, vec2f(0.0), off / 32767.0);
+      if (turned) {
         let middle = first + now * 0.5;
-        p = turn(middle + (u - 0.5) * now, middle, all);
-        p += turn(middle, around, by) - middle;
+        first += turn(middle, around, by) - middle;
       }
+      p = select(first, floor(first + 0.5), same) + u * now;
     } else {
       p = select(pen + shift, floor(pen + shift + 0.5), same && !turned) + (off + u * size) * ratio;
       if (turned) { p = turn(p, around, by); }

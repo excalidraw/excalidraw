@@ -18,8 +18,8 @@ priv const FAR: u64 = 2000
 priv const MORE: u32 = 4
 /// A picture from the atlas: a point, where the picture starts from there, its size, its place in the atlas, its scale.
 priv const PICTURE: u32 = 3
-/// Flag of a picture: the sign of a link. It turns around its own middle, and in place of where it starts is the cosine and
-/// sine of the angle it was placed at. The whole pixels that `write_row` may ask for are not for it.
+/// Flag of a picture: the sign of a link. It stays upright, and in place of where it starts is the cosine and sine of the
+/// angle it was placed at. The whole pixels that `write_row` may ask for are not for it.
 priv const SIGN: u32 = 8
 /// Flag of a picture: it has a texture of its own, which JavaScript made. Its corner, its size, the part of the texture
 /// that shows; the colour's alpha is how solid it is. The row's box for a label has its corners' radius and the
@@ -926,7 +926,7 @@ priv fn Gpu.icon(mut g: Gpu, mut d: Editor, i: u64, scale: f64) {
     let c = d.shapes.refs[i].coords
     let dx = c.x1 + 2.0 * unit + size / 2.0 - (c.x0 + c.x1) / 2.0
     let dy = c.y0 - 14.0 * unit + size / 2.0 - (c.y0 + c.y1) / 2.0
-    // The GPU turns it there, and the rest of the way, see `write_row`.
+    // The GPU takes it the rest of the way, see `write_row`.
     let angle = g.slots[i].angle
     let x = (c.x0 + c.x1) / 2.0 + dx * angle.cos() - dy * angle.sin() - size / 2.0 - e.x
     let y = (c.y0 + c.y1) / 2.0 + dx * angle.sin() + dy * angle.cos() - size / 2.0 - e.y
