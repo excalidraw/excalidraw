@@ -146,10 +146,8 @@ const resizeElementInGroup = (
 };
 
 const resizeGroup = (
-  nextWidth: number,
-  nextHeight: number,
-  initialHeight: number,
-  aspectRatio: number,
+  initialSize: number,
+  nextSize: number,
   anchor: GlobalPoint,
   property: MultiDimensionProps["property"],
   latestElements: NonDeletedExcalidrawElement[],
@@ -158,14 +156,12 @@ const resizeGroup = (
   scene: Scene,
   renderEnvironment?: RenderEnvironment,
 ) => {
-  // keep aspect ratio for groups
-  if (property === "width") {
-    nextHeight = Math.round((nextWidth / aspectRatio) * 100) / 100;
-  } else {
-    nextWidth = Math.round(nextHeight * aspectRatio * 100) / 100;
+  // A proportional resize cannot expand a zero-length axis.
+  if (initialSize === 0) {
+    return;
   }
 
-  const scale = nextHeight / initialHeight;
+  const scale = Math.max(MIN_WIDTH_OR_HEIGHT, nextSize) / initialSize;
 
   for (let i = 0; i < originalElements.length; i++) {
     const origElement = originalElements[i];
@@ -213,23 +209,11 @@ const handleDimensionChange: DragInputCallbackType<
         const latestElements = elementsInUnit.map((el) => el.latest!);
         const originalElements = elementsInUnit.map((el) => el.original!);
         const [x1, y1, x2, y2] = getCommonBounds(originalElements);
-        const initialWidth = x2 - x1;
-        const initialHeight = y2 - y1;
-        const aspectRatio = initialWidth / initialHeight;
-        const nextWidth = Math.max(
-          MIN_WIDTH_OR_HEIGHT,
-          property === "width" ? Math.max(0, nextValue) : initialWidth,
-        );
-        const nextHeight = Math.max(
-          MIN_WIDTH_OR_HEIGHT,
-          property === "height" ? Math.max(0, nextValue) : initialHeight,
-        );
+        const initialSize = property === "width" ? x2 - x1 : y2 - y1;
 
         resizeGroup(
-          nextWidth,
-          nextHeight,
-          initialHeight,
-          aspectRatio,
+          initialSize,
+          nextValue,
           pointFrom(x1, y1),
           property,
           latestElements,
@@ -329,35 +313,14 @@ const handleDimensionChange: DragInputCallbackType<
       const originalElements = elementsInUnit.map((el) => el.original!);
 
       const [x1, y1, x2, y2] = getCommonBounds(originalElements);
-      const initialWidth = x2 - x1;
-      const initialHeight = y2 - y1;
-      const aspectRatio = initialWidth / initialHeight;
-      let nextWidth = Math.max(0, initialWidth + changeInWidth);
-      if (property === "width") {
-        if (shouldChangeByStepSize) {
-          nextWidth = getStepSizedValue(nextWidth, STEP_SIZE);
-        } else {
-          nextWidth = Math.round(nextWidth);
-        }
-      }
-
-      let nextHeight = Math.max(0, initialHeight + changeInHeight);
-      if (property === "height") {
-        if (shouldChangeByStepSize) {
-          nextHeight = getStepSizedValue(nextHeight, STEP_SIZE);
-        } else {
-          nextHeight = Math.round(nextHeight);
-        }
-      }
-
-      nextWidth = Math.max(MIN_WIDTH_OR_HEIGHT, nextWidth);
-      nextHeight = Math.max(MIN_WIDTH_OR_HEIGHT, nextHeight);
+      const initialSize = property === "width" ? x2 - x1 : y2 - y1;
+      const nextSize = Math.max(0, initialSize + accumulatedChange);
 
       resizeGroup(
-        nextWidth,
-        nextHeight,
-        initialHeight,
-        aspectRatio,
+        initialSize,
+        shouldChangeByStepSize
+          ? getStepSizedValue(nextSize, STEP_SIZE)
+          : Math.round(nextSize),
         pointFrom(x1, y1),
         property,
         latestElements,

@@ -1054,6 +1054,46 @@ describe("stats for multiple elements", () => {
     expect(width?.value).toBe("40");
   });
 
+  it.each(["W", "H"] as const)(
+    "resizes grouped lines along their nonzero dimension (%s)",
+    (axis) => {
+      const horizontal = axis === "W";
+      const flatAxis = horizontal ? "H" : "W";
+      const width = horizontal ? 100 : 0;
+      const height = horizontal ? 0 : 100;
+      const lines = [0, 2].map((offset) =>
+        API.createElement({
+          type: "line",
+          roughness: 0,
+          groupIds: ["group"],
+          x: 10 + offset * width,
+          y: 20 + offset * height,
+          width,
+          height,
+          points: [
+            pointFrom<LocalPoint>(0, 0),
+            pointFrom<LocalPoint>(width, height),
+          ],
+        }),
+      );
+      API.setElements(lines);
+      act(() => h.app.selection.select(lines));
+
+      const input = (label: string) =>
+        UI.queryStatsProperty(label)!.querySelector("input")!;
+      expect(input(axis).value).toBe("300");
+      expect(input(flatAxis).value).toBe("0");
+      UI.updateInput(input(axis), "450");
+      const expected = horizontal ? [10, 20, 460, 20] : [10, 20, 10, 470];
+      expect(getCommonBounds(h.elements)).toEqual(expected);
+
+      // A proportional resize cannot give a flat group a second dimension.
+      UI.updateInput(input(flatAxis), "50");
+      expect(input(flatAxis).value).toBe("0");
+      expect(getCommonBounds(h.elements)).toEqual(expected);
+    },
+  );
+
   it("should treat groups as single units", () => {
     const createAndSelectGroup = () => {
       UI.clickTool("rectangle");
