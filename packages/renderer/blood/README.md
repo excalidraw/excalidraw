@@ -39,6 +39,13 @@ It tests the `renderer.wasm` that is committed, so build that first after a chan
 
 A new property that changes how an element looks has to be added to `MORE` in `bloodScene.ts`, and to `scene.blood` or `painter.ts`.
 
+### `shapes/`
+
+These files say what elements look like: their outlines, fills, arrowheads, and how sketchy they are. They know nothing of the GPU, so that other renderers in Blood can take them as they are. Such a renderer adds its own
+
+- `Element` and `Scene`, with at least the fields that the shapes read. The compiler names those that are missing.
+- `Shapes.special`, for elements that only it has shapes for. Here it is empty, see `special.blood`.
+
 ## What differs
 
 - Thin sketchy lines are a bit darker where their two strokes overlap.
@@ -49,5 +56,6 @@ A new property that changes how an element looks has to be added to `MORE` in `b
 ## Not done
 
 - The npm package doesn't include the module.
+- `@excalidraw/renderer` is private. It is to be published once the 2D canvas renderer has moved into it too.
 - CI doesn't build the module.
 - Not tried: Firefox, Safari, phones, live collaboration, and more than one editor on a page.

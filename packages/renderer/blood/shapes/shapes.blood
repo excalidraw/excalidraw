@@ -6,6 +6,8 @@ pub enum Paint {
     Stroke
     FillNonZero
     FillEvenOdd
+    /// The half of a stroke that lies inside its outline. Only `Shapes.special` makes these.
+    InnerStroke
 }
 
 @derive(Copy)
@@ -56,7 +58,7 @@ pub struct Shapes {
     pub waste: u64 = 0
 }
 
-priv fn Shapes.add(mut s: Shapes, from: Mark, to: Mark, paint: Paint, color: u32, width: f64) {
+pub fn Shapes.add(mut s: Shapes, from: Mark, to: Mark, paint: Paint, color: u32, width: f64) {
     s.sets.push(DrawSet { c0: from.c, c1: to.c, p0: from.p, paint, color, width, dash_on: 0.0, dash_off: 0.0 })
 }
 
@@ -81,7 +83,7 @@ priv fn adjusted_roughness(e: Element) -> f64 {
     let lo = std.f64.min(e.w, e.h)
     let linear = e.kind is .Line | .Arrow
     if lo >= 20.0 && hi >= 50.0 { return e.roughness }
-    if lo >= 15.0 && e.round != 0 && e.kind is .Rect | .Line | .Diamond { return e.roughness }
+    if lo >= 15.0 && e.round != 0 && e.kind is .Rect | .Embed | .Line | .Diamond { return e.roughness }
     if linear && hi >= 50.0 { return e.roughness }
     std.f64.min(e.roughness / (if hi < 10.0 { 3.0 } else { 2.0 }), 2.5)
 }
@@ -152,7 +154,7 @@ priv fn Shapes.polygon(mut s: Shapes, e: Element, pts: Vec<f64>, bg: u32, paint:
     s.add_outline(e, a, b)
 }
 
-priv fn Shapes.rect(mut s: Shapes, e: Element, bg: u32) {
+pub fn Shapes.rect(mut s: Shapes, e: Element, bg: u32) {
     let w = e.w
     let h = e.h
     if e.round == 0 {
@@ -893,7 +895,8 @@ pub fn Shapes.build_one(mut s: Shapes, scene: Scene, i: u64) {
             coords = b
             s.freedraw(e)
         }
-        _ => {}
+        // What only one of the renderers has shapes for.
+        _ => { s.special(scene, e) }
     }
     let s1 = s.sets.len()
     s.refs.push(ShapeRef { s0, s1, coords })
@@ -922,6 +925,14 @@ pub fn linear_box(s: Shapes, e: Element, r: ShapeRef) -> Box4 {
 /// The path of a w by h box with corners of radius r.
 pub fn box_path(w: f64, h: f64, r: f64) -> Ops {
     let p = Ops {}
+    if r <= 0.0 {
+        p.move_to(0.0, 0.0)
+        p.line_to(w, 0.0)
+        p.line_to(w, h)
+        p.line_to(0.0, h)
+        p.line_to(0.0, 0.0)
+        return p
+    }
     let k = r * 0.4477
     p.move_to(r, 0.0)
     p.line_to(w - r, 0.0)

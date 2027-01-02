@@ -1,0 +1,108 @@
+/// The kinds of things an element can have, and how they are written in a scene.
+namespace xrender
+
+@derive(Copy, Eq)
+pub enum Kind {
+    Rect
+    Diamond
+    Ellipse
+    Line
+    Arrow
+    Text
+    Freedraw
+    Sticky
+    Frame
+    Embed
+    Image
+    Skip
+}
+
+@derive(Copy, Eq)
+pub enum Head {
+    Nothing
+    Arrow
+    Triangle
+    TriangleOutline
+    Circle
+    CircleOutline
+    Diamond
+    DiamondOutline
+    Bar
+    // How many, as in database diagrams.
+    One
+    Many
+    OneOrMany
+    ExactlyOne
+    ZeroOrOne
+    ZeroOrMany
+    Other
+}
+
+@derive(Copy, Eq)
+pub enum Fill {
+    Solid
+    Hachure
+    CrossHatch
+    Zigzag
+}
+
+pub const NO_ELEMENT: u64 = 0xFFFF_FFFF
+
+/// Packed 0xAABBGGRR, straight alpha. Alpha 0 means "not painted".
+pub const TRANSPARENT: u32 = 0
+
+pub fn parse_kind(s: [u8]) -> Kind {
+    if std.json.key_eq(s, "rectangle") { return .Rect }
+    if std.json.key_eq(s, "text") { return .Text }
+    if std.json.key_eq(s, "line") || std.json.key_eq(s, "draw") { return .Line }
+    if std.json.key_eq(s, "arrow") { return .Arrow }
+    if std.json.key_eq(s, "ellipse") { return .Ellipse }
+    if std.json.key_eq(s, "diamond") { return .Diamond }
+    if std.json.key_eq(s, "freedraw") { return .Freedraw }
+    if std.json.key_eq(s, "stickynote") { return .Sticky }
+    if std.json.key_eq(s, "frame") || std.json.key_eq(s, "magicframe") { return .Frame }
+    if std.json.key_eq(s, "embeddable") || std.json.key_eq(s, "iframe") { return .Embed }
+    if std.json.key_eq(s, "image") { return .Image }
+    .Skip
+}
+
+pub fn parse_head(s: [u8]) -> Head {
+    if std.json.key_eq(s, "arrow") { return .Arrow }
+    if std.json.key_eq(s, "triangle") { return .Triangle }
+    if std.json.key_eq(s, "triangle_outline") { return .TriangleOutline }
+    if std.json.key_eq(s, "circle") || std.json.key_eq(s, "dot") { return .Circle }
+    if std.json.key_eq(s, "circle_outline") { return .CircleOutline }
+    if std.json.key_eq(s, "diamond") { return .Diamond }
+    if std.json.key_eq(s, "diamond_outline") { return .DiamondOutline }
+    if std.json.key_eq(s, "bar") { return .Bar }
+    if std.json.key_eq(s, "cardinality_one") || std.json.key_eq(s, "crowfoot_one") { return .One }
+    if std.json.key_eq(s, "cardinality_many") || std.json.key_eq(s, "crowfoot_many") { return .Many }
+    if std.json.key_eq(s, "cardinality_one_or_many") || std.json.key_eq(s, "crowfoot_one_or_many") { return .OneOrMany }
+    if std.json.key_eq(s, "cardinality_exactly_one") { return .ExactlyOne }
+    if std.json.key_eq(s, "cardinality_zero_or_one") { return .ZeroOrOne }
+    if std.json.key_eq(s, "cardinality_zero_or_many") { return .ZeroOrMany }
+    .Other
+}
+
+pub fn num(c: std.json.Cursor, fallback: f64) -> f64 fails { std.json.Bad } {
+    if c.kind()? is std.json.Kind.Number { c.as_f64()? } else { fallback }
+}
+
+/// A size or position, kept within what the drawing code can loop over.
+pub fn geo(c: std.json.Cursor, fallback: f64) -> f64 fails { std.json.Bad } {
+    std.f64.clamp(num(c, fallback)?, -1.0e6, 1.0e6)
+}
+
+pub fn owned(c: std.json.Cursor) -> str fails { std.json.Bad } {
+    if c.kind()? is std.json.Kind.Str { c.as_str()? } else { "" }
+}
+
+pub fn parse_numbers(move c: std.json.Cursor, mut out: Vec<f64>, depth: u64) fails { std.json.Bad } {
+    while c.next_elem()? is .Some(item) {
+        if depth > 0 {
+            parse_numbers(item, mut out, depth - 1)?
+        } else {
+            out.push(geo(item, 0.0)?)
+        }
+    }
+}

@@ -1,0 +1,4 @@
+/// Elements the editor paints itself have no shapes here.
+namespace xrender
+
+pub fn Shapes.special(mut s: Shapes, scene: Scene, e: Element) {}
