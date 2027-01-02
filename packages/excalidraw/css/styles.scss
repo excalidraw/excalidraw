@@ -1320,7 +1320,7 @@ body.excalidraw-cursor-resize * {
     background: rgba(0, 0, 0, 0.5);
     color: #fff;
     font-size: 0.875rem;
-    font-family: "Assistant";
+    font-family: var(--ui-font);
     pointer-events: none;
 
     .Spinner {
@@ -1350,7 +1350,7 @@ body.excalidraw-cursor-resize * {
     border-radius: var(--embeddable-radius);
     background: var(--island-bg-color);
     color: var(--text-primary-color);
-    font-family: "Assistant";
+    font-family: var(--ui-font);
     font-size: 1rem;
     text-align: center;
     overflow-wrap: anywhere;
@@ -1397,6 +1397,6 @@ body.excalidraw-cursor-resize * {
     color: #fff;
     font-weight: 700;
     letter-spacing: 0.6px;
-    font-family: "Assistant";
+    font-family: var(--ui-font);
   }
 }
