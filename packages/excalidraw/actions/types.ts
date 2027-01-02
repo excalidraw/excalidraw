@@ -30,6 +30,9 @@ export type ActionResult =
       captureUpdate: CaptureUpdateActionType;
       replaceFiles?: boolean;
       loadFonts?: boolean;
+      /** the elements are a scene that's been opened, and stay as they were
+       *  saved: it's not for this session to lay them out */
+      isOpenedScene?: boolean;
     }
   | false;
 
@@ -147,7 +150,11 @@ export type ActionName =
   | "toggleWrap"
   | "toggleShapeSwitch"
   | "togglePolygon"
-  | "convertToPieSlice";
+  | "convertToPieSlice"
+  | "addSpreadsheetRowBelow"
+  | "addSpreadsheetColumnRight"
+  | "removeSpreadsheetRow"
+  | "removeSpreadsheetColumn";
 
 export type PanelComponentProps = {
   elements: readonly ExcalidrawElement[];
@@ -225,4 +232,11 @@ export interface Action<TData = any> {
    *  available in the non-interactive editor when
    *  `interaction: { enabled: { navigation: true } }`. Defaults to `false` */
   navigation?: boolean;
+  /** what's in the cells of a spreadsheet isn't transformed or connected across
+   *  these. For an action that does so to the selection:
+   *  - `"within"`: it's available unless the selection is in several cells
+   *  - `"outside"`: it's not available for what's in a cell at all
+   *
+   *  Defaults to being available for any selection */
+  cells?: "within" | "outside";
 }

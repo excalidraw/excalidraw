@@ -24,6 +24,7 @@ import {
   laserPointerToolIcon,
   bucketFillIcon,
   MagicIcon,
+  spreadsheetIcon,
   mermaidLogoIcon,
   DotsIcon,
 } from "./icons";
@@ -184,6 +185,14 @@ const ExtraToolsDropdown = ({
           disabled={isToolButtonDisabled(app, "embeddable")}
         >
           {t("toolBar.embeddable")}
+        </DropdownMenu.Item>
+        <DropdownMenu.Item
+          onSelect={() => app.spreadsheet.insert()}
+          icon={spreadsheetIcon}
+          data-testid="toolbar-spreadsheet"
+          disabled={isToolButtonDisabled(app, "spreadsheet")}
+        >
+          {t("element.spreadsheet")}
         </DropdownMenu.Item>
         <DropdownMenu.Item
           onSelect={() => app.setActiveTool({ type: "autoshape" })}

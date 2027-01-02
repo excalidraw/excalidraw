@@ -471,6 +471,7 @@ export const actionLoadScene = register({
         appState: loadedAppState,
         files,
         loadFonts: true,
+        isOpenedScene: true,
         captureUpdate: CaptureUpdateAction.IMMEDIATELY,
       };
     } catch (error: any) {

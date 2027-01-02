@@ -169,6 +169,9 @@ import {
   getElementsOverlappingFrame,
   hitElementBoundText,
   hitElementItself,
+  getSpreadsheetCellScope,
+  isPointOnSpreadsheetInnerLine,
+  isSpreadsheetElement,
   isElementLink,
   isMeasureTextSupported,
   getMinTextElementWidth,
@@ -360,6 +363,7 @@ import { AppDrawShape } from "./App.drawshape";
 import { AppContextMenu } from "./App.contextMenu";
 import { AppDuplicate } from "./App.duplicate";
 import { AppFlowchart } from "./App.flowchart";
+import { AppSpreadsheet } from "./App.spreadsheet";
 import { AppFonts } from "./App.fonts";
 import { AppModifiers } from "./App.modifiers";
 import { AppPan } from "./App.pan";
@@ -621,6 +625,7 @@ class App extends React.Component<AppProps, AppState> {
   public selection: AppSelection = new AppSelection(this);
   public selectionTool: AppSelectionTool = new AppSelectionTool(this);
   public wrap: AppWrap = new AppWrap(this);
+  public spreadsheet: AppSpreadsheet = new AppSpreadsheet(this);
   public contextMenu: AppContextMenu = new AppContextMenu(this, {
     getContainer: () => this.excalidrawContainerRef.current,
   });
@@ -3174,7 +3179,11 @@ class App extends React.Component<AppProps, AppState> {
           (type === "stroke" && !event.altKey)
             ? "strokeColor"
             : "backgroundColor";
-        const selectedElements = this.scene.getSelectedElements(this.state);
+        const appState =
+          property === "backgroundColor"
+            ? this.spreadsheet.withCellsToColor(this.state, color)
+            : this.state;
+        const selectedElements = this.scene.getSelectedElements(appState);
         if (
           !selectedElements.length ||
           this.state.activeTool.type !== "selection"
@@ -3201,7 +3210,7 @@ class App extends React.Component<AppProps, AppState> {
           const targetIds = new Set(
             this.scene
               .getSelectedElements({
-                selectedElementIds: this.state.selectedElementIds,
+                selectedElementIds: appState.selectedElementIds,
                 includeBoundTextElement: property === "strokeColor",
               })
               .map((element) => element.id),
@@ -3251,6 +3260,10 @@ class App extends React.Component<AppProps, AppState> {
     if (actionResult.elements) {
       this.scene.replaceAllElements(actionResult.elements);
       didUpdate = true;
+    }
+
+    if (actionResult.isOpenedScene) {
+      this.spreadsheet.isSceneOpened = true;
     }
 
     if (actionResult.loadFonts) {
@@ -4464,6 +4477,7 @@ class App extends React.Component<AppProps, AppState> {
     this.appStateObserver.flush(prevState);
 
     this.updateEmbeddables();
+    this.spreadsheet.settle();
     const elements = this.scene.getElementsIncludingDeleted();
     const elementsMap = this.scene.getElementsMapIncludingDeleted();
 
@@ -4609,6 +4623,8 @@ class App extends React.Component<AppProps, AppState> {
       }
     }
 
+    this.spreadsheet.syncSelection(prevState);
+
     // failsafe in case the state is being updated in incorrect order resulting
     // in the editingTextElement being now a deleted element. Resolved against
     // the scene by id, since the state holds an immutable snapshot whose
@@ -4713,10 +4729,19 @@ class App extends React.Component<AppProps, AppState> {
 
       // only create text if the second tap is within the threshold of the first tap
       // this prevents accidental text creation during dragging/selection
-      if (distance <= DOUBLE_TAP_POSITION_THRESHOLD) {
+      if (
+        distance <= DOUBLE_TAP_POSITION_THRESHOLD &&
+        // (each tap has done all there is to it)
+        !this.spreadsheet.isOverKnob(
+          viewportCoordsToSceneCoords(touch, this.state),
+          "touch",
+        )
+      ) {
         // end lasso trail and deselect elements just in case
         this.lassoTrail.endPath();
-        this.selection.clear();
+        this.selection.clear({
+          editingGroupId: this.spreadsheet.getFocusedGroupId(),
+        });
 
         this.handleCanvasDoubleClick({
           clientX: touch.clientX,
@@ -5384,6 +5409,14 @@ class App extends React.Component<AppProps, AppState> {
         ) {
           event.preventDefault();
 
+          if (
+            !this.state.viewModeEnabled &&
+            !editorJotaiStore.get(convertElementTypePopupAtom) &&
+            this.spreadsheet.selectNextCell(event.shiftKey)
+          ) {
+            return;
+          }
+
           const conversionType =
             getConversionTypeFromElements(selectedElements);
 
@@ -5608,6 +5641,18 @@ class App extends React.Component<AppProps, AppState> {
       }
 
       if (isArrowKey(event.key)) {
+        if (
+          this.spreadsheet.selectCellInDirection(event.key, event.shiftKey) ||
+          // (these stay where they are in their cells)
+          getSpreadsheetCellScope(
+            this.scene.getSelectedElements(this.state),
+            this.scene.getNonDeletedElementsMap(),
+          ) === "across"
+        ) {
+          event.preventDefault();
+          return;
+        }
+
         const selectedElements = this.scene.getSelectedElements({
           selectedElementIds: this.state.selectedElementIds,
           includeBoundTextElement: true,
@@ -5681,7 +5726,10 @@ class App extends React.Component<AppProps, AppState> {
         event.preventDefault();
       } else if (event.key === KEYS.ENTER) {
         const selectedElements = this.scene.getSelectedElements(this.state);
-        if (selectedElements.length === 1) {
+        if (this.spreadsheet.editSelectedCell()) {
+          event.preventDefault();
+          return;
+        } else if (selectedElements.length === 1) {
           const selectedElement = selectedElements[0];
           if (event[KEYS.CTRL_OR_CMD] || isLineElement(selectedElement)) {
             if (isLinearElement(selectedElement)) {
@@ -5737,16 +5785,21 @@ class App extends React.Component<AppProps, AppState> {
         !event[KEYS.CTRL_OR_CMD]
       ) {
         const selectedElements = this.scene.getSelectedElements(this.state);
+        const hasEmptyCells =
+          event.key === KEYS.G &&
+          this.spreadsheet.getSelectedEmptyCells().length > 0;
         if (
           this.state.activeTool.type === "selection" &&
-          !selectedElements.length
+          !selectedElements.length &&
+          !hasEmptyCells
         ) {
           return;
         }
 
         if (
           event.key === KEYS.G &&
-          (hasBackground(this.state.activeTool.type) ||
+          (hasEmptyCells ||
+            hasBackground(this.state.activeTool.type) ||
             selectedElements.some((element) => hasBackground(element.type)))
         ) {
           this.setState({ openPopup: "elementBackground" });
@@ -6065,7 +6118,12 @@ class App extends React.Component<AppProps, AppState> {
           activeTool: nextActiveTool,
           selectedElementIds: makeNextSelectedElementIds({}, prevState),
           selectedGroupIds: makeNextSelectedElementIds({}, prevState),
-          editingGroupId: null,
+          editingGroupId:
+            // (the eraser erases whole groups)
+            nextActiveTool.type === TOOL_TYPE.eraser
+              ? null
+              : // what's drawn on a focused spreadsheet goes in its cells
+                this.spreadsheet.getFocusedGroupId(),
           multiElement: null,
         };
       }
@@ -6231,16 +6289,7 @@ class App extends React.Component<AppProps, AppState> {
         elementWithHighestZIndex,
         elementsMap,
         threshold,
-      ) ||
-        hitElementItself({
-          point,
-          element: elementWithHighestZIndex,
-          threshold,
-          elementsMap,
-          frameNameBound: isFrameLikeElement(elementWithHighestZIndex)
-            ? this.frameNameBoundsCache.get(elementWithHighestZIndex)
-            : null,
-        })
+      ) || this.hitElementFigure(point, elementWithHighestZIndex, threshold)
         ? elementWithHighestZIndex
         : allHitElements[allHitElements.length - 2];
     }
@@ -6261,6 +6310,7 @@ class App extends React.Component<AppProps, AppState> {
     },
   ): NonDeleted<ExcalidrawElement>[] {
     const iframeLikes: Ordered<NonDeleted<ExcalidrawIframeLikeElement>>[] = [];
+    const focusedSpreadsheet = this.spreadsheet.focused;
 
     const elements = (
       opts?.includeBoundTextElement && opts?.includeLockedElements
@@ -6275,6 +6325,17 @@ class App extends React.Component<AppProps, AppState> {
             )
     )
       .filter((el) => this.hitElement(x, y, el))
+      // while a spreadsheet is focused, it's the canvas for what's in it, and
+      // that's only hit in its own cell, however close to the next one
+      .filter(
+        (element) =>
+          !focusedSpreadsheet ||
+          (element.id !== focusedSpreadsheet.id &&
+            !this.spreadsheet.isInOtherCell(focusedSpreadsheet, element, {
+              x,
+              y,
+            })),
+      )
       .filter((element) => !this.isClippedByFrameAt(x, y, element))
       .filter((el) => {
         // The parameter elements comes ordered from lower z-index to higher.
@@ -6380,15 +6441,33 @@ class App extends React.Component<AppProps, AppState> {
       return true;
     }
 
-    return hitElementItself({
-      point: pointFrom(x, y),
+    return this.hitElementFigure(
+      pointFrom(x, y),
       element,
-      threshold: this.getElementHitThreshold(element),
-      elementsMap: this.scene.getNonDeletedElementsMap(),
-      frameNameBound: isFrameLikeElement(element)
-        ? this.frameNameBoundsCache.get(element)
-        : null,
-    });
+      this.getElementHitThreshold(element),
+    );
+  }
+
+  /** whether the point hits what's drawn of the element, but for bound text */
+  hitElementFigure(
+    point: GlobalPoint,
+    element: NonDeletedExcalidrawElement,
+    threshold: number,
+  ) {
+    const elementsMap = this.scene.getNonDeletedElementsMap();
+    return (
+      hitElementItself({
+        point,
+        element,
+        threshold,
+        elementsMap,
+        frameNameBound: isFrameLikeElement(element)
+          ? this.frameNameBoundsCache.get(element)
+          : null,
+      }) ||
+      (isSpreadsheetElement(element) &&
+        isPointOnSpreadsheetInnerLine(element, elementsMap, point, threshold))
+    );
   }
 
   private startImageCropping = (image: ExcalidrawImageElement) => {
@@ -6463,6 +6542,14 @@ class App extends React.Component<AppProps, AppState> {
     // case: double-clicking with arrow/line tool selected would both create
     // text and enter multiElement mode
     if (this.state.multiElement) {
+      return;
+    }
+    // pressing a knob does all there is to it
+    if (
+      this.spreadsheet.isOverKnob(
+        viewportCoordsToSceneCoords(event, this.state),
+      )
+    ) {
       return;
     }
     // double click only creates/edits text in selection mode, or with the
@@ -6614,6 +6701,10 @@ class App extends React.Component<AppProps, AppState> {
 
     this.cursor.reset();
     if (!this.state.viewModeEnabled) {
+      if (this.spreadsheet.handleDoubleClick(sceneX, sceneY)) {
+        return;
+      }
+
       const hitElement = this.getElementAtPosition(sceneX, sceneY);
 
       if (isIframeLikeElement(hitElement)) {
@@ -7487,6 +7578,11 @@ class App extends React.Component<AppProps, AppState> {
         );
       }
 
+      if (this.spreadsheet.getLineButtonAt(scenePointer, event.pointerType)) {
+        this.cursor.set(CURSOR_TYPE.POINTER);
+        return;
+      }
+
       const transformHandle = this.selectionTool.getTransformHandleAt(
         selectedElements,
         scenePointerX,
@@ -7495,6 +7591,10 @@ class App extends React.Component<AppProps, AppState> {
       );
       if (transformHandle) {
         this.cursor.set(getCursorForResizingElement(transformHandle));
+        return;
+      }
+      if (this.spreadsheet.getLineOfKnobAt(scenePointer, event.pointerType)) {
+        this.cursor.set(CURSOR_TYPE.POINTER);
         return;
       }
     }
@@ -8050,7 +8150,9 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    this.selectionTool.clearSelectionIfNotUsingSelection();
+    this.selectionTool.clearSelectionIfNotUsingSelection(
+      pointerDownState.origin,
+    );
 
     if (
       this.selectionTool.handleSelectionOnPointerDown(event, pointerDownState)
@@ -8417,6 +8519,7 @@ class App extends React.Component<AppProps, AppState> {
         allHitElements: [],
         wasAddedToSelection: false,
         cycleTarget: null,
+        spreadsheetCell: null,
         hasBeenDuplicated: false,
         advancedListMarkers: [],
         editedTextId: this.duplicate.handedOverTextId,
@@ -9034,7 +9137,8 @@ class App extends React.Component<AppProps, AppState> {
       | "diamond"
       | "ellipse"
       | "iframe"
-      | "embeddable",
+      | "embeddable"
+      | "spreadsheet",
   ) {
     return this.state.currentItemRoundness === "round"
       ? {
@@ -10957,7 +11061,7 @@ class App extends React.Component<AppProps, AppState> {
     imageFiles: File[],
     sceneX: number,
     sceneY: number,
-  ) => {
+  ): Promise<readonly ExcalidrawImageElement[]> => {
     const gridPadding = 50 / this.state.zoom.value;
     // Create, position, and insert placeholders
     const placeholders = positionElementsOnGrid(
@@ -11008,13 +11112,21 @@ class App extends React.Component<AppProps, AppState> {
         ),
       },
       elements: nextElements,
-      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+      captureUpdate: this.spreadsheet.focused
+        ? undefined
+        : CaptureUpdateAction.IMMEDIATELY,
     });
+    if (this.spreadsheet.focused) {
+      // captured once they're in its cells
+      this.store.scheduleCapture();
+    }
 
     this.setState({}, () => {
       // actionFinalize after all state values have been updated
       this.actionManager.executeAction(actionFinalize);
     });
+
+    return positioned;
   };
 
   private handleAppOnDrop = async (event: React.DragEvent<HTMLDivElement>) => {
@@ -11071,6 +11183,7 @@ class App extends React.Component<AppProps, AppState> {
               isLoading: false,
             },
             replaceFiles: true,
+            isOpenedScene: true,
             captureUpdate: CaptureUpdateAction.IMMEDIATELY,
           });
           this.showSceneReplacedToast();
@@ -11238,6 +11351,7 @@ class App extends React.Component<AppProps, AppState> {
           replaceFiles: true,
           // a dropped scene's custom fonts are resolved by no one else
           loadFonts: true,
+          isOpenedScene: true,
           captureUpdate: CaptureUpdateAction.IMMEDIATELY,
         });
         return true;

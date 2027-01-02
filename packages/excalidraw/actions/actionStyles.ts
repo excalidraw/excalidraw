@@ -94,7 +94,18 @@ export const actionPasteStyles = register({
       return { elements, captureUpdate: CaptureUpdateAction.EVENTUALLY };
     }
 
-    const selectedElements = getSelectedElements(elements, appState, {
+    const appStateWithCells = app.spreadsheet.withCellsToColor(
+      appState,
+      pastedElement.backgroundColor,
+    );
+    const hasNewCells = appStateWithCells !== appState;
+    if (hasNewCells) {
+      // (there are elements now for the empty cells that are colored)
+      elements = app.scene.getElementsIncludingDeleted();
+    }
+    const textCellIds = app.spreadsheet.getTextCellIds();
+
+    const selectedElements = getSelectedElements(elements, appStateWithCells, {
       includeBoundTextElement: true,
     });
     const selectedElementIds = selectedElements.map((element) => element.id);
@@ -134,6 +145,15 @@ export const actionPasteStyles = register({
                   : getDefaultRoundnessTypeForElement(element)
                 : null,
             });
+
+            if (textCellIds.has(element.id) && !isTextElement(element)) {
+              // it's only the color of the cell, which has no outline
+              newElement = newElementWith(newElement, {
+                strokeColor: element.strokeColor,
+                roughness: element.roughness,
+                roundness: element.roundness,
+              });
+            }
 
             if (isTextElement(newElement)) {
               const sourceText =
@@ -244,6 +264,7 @@ export const actionPasteStyles = register({
 
     return {
       elements: nextElements,
+      ...(hasNewCells && { appState: appStateWithCells }),
       captureUpdate: CaptureUpdateAction.IMMEDIATELY,
     };
   },

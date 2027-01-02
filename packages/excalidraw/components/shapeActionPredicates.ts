@@ -4,6 +4,7 @@ import {
   shouldAllowVerticalAlign,
   suppportsHorizontalAlign,
   getColorTargetElement,
+  getSpreadsheetCellScope,
   hasBoundTextElement,
   isElbowArrow,
   isImageElement,
@@ -101,6 +102,16 @@ export const getShapeActionPredicates = (
     predicate(activeToolType) ||
     targetElements.some((element) => predicate(element.type));
 
+  // (the text cells of spreadsheets are rectangles, but have no outline)
+  const textCellIds = app.spreadsheet.getTextCellIds();
+  const forToolOrOutlinedSelection = (
+    predicate: (type: ElementOrToolType) => boolean,
+  ) =>
+    predicate(activeToolType) ||
+    targetElements.some(
+      (element) => predicate(element.type) && !textCellIds.has(element.id),
+    );
+
   const singleSelected = targetElements.length === 1;
 
   // a container + its bound text read as a single logical element (2 selected)
@@ -114,6 +125,11 @@ export const getShapeActionPredicates = (
   );
   const hasSelection = targetElements.length > 0;
 
+  // the empty cells of a selected spreadsheet row or column have no elements
+  // yet, and get them for a background color only
+  const hasEmptyCells = app.spreadsheet.getSelectedEmptyCells().length > 0;
+  const hasOnlyEmptyCells = hasEmptyCells && !hasSelection;
+
   return {
     /** some element(s) selected */
     hasSelection,
@@ -122,11 +138,9 @@ export const getShapeActionPredicates = (
 
     // color
     strokeColor: canChangeStrokeColor(appState, targetElements),
-    backgroundColor: canChangeBackgroundColor(
-      appState,
-      targetElements,
-      elementsMap,
-    ),
+    backgroundColor:
+      hasEmptyCells ||
+      canChangeBackgroundColor(appState, targetElements, elementsMap),
     fill:
       // bucket fill never renders transparent (it falls back to a real
       // color), so its fill style stays relevant either way
@@ -142,8 +156,8 @@ export const getShapeActionPredicates = (
     strokeWidth: forToolOrSelection(hasStrokeWidth),
     freedrawMode: forToolOrSelection(hasFreedrawMode),
     strokeStyle: forToolOrSelection(hasStrokeStyle),
-    sloppiness: forToolOrSelection(hasRoughness),
-    roundness: forToolOrSelection(canChangeRoundness),
+    sloppiness: forToolOrOutlinedSelection(hasRoughness),
+    roundness: forToolOrOutlinedSelection(canChangeRoundness),
     arrowType: forToolOrSelection(toolIsArrow),
     arrowheads: forToolOrSelection(canHaveArrowheads),
 
@@ -154,20 +168,27 @@ export const getShapeActionPredicates = (
       suppportsHorizontalAlign(targetElements, elementsMap),
     verticalAlign: shouldAllowVerticalAlign(targetElements, elementsMap),
 
-    opacity: activeToolType !== "autoshape" || hasSelection,
+    opacity:
+      (activeToolType !== "autoshape" || hasSelection) && !hasOnlyEmptyCells,
 
     // arrangement
     // z-order controls are hidden while the freedraw or drawShape tool is
     // active without an actual selection
     layers:
-      (activeToolType !== "freedraw" &&
+      (!hasOnlyEmptyCells &&
+        activeToolType !== "freedraw" &&
         activeToolType !== "autoshape" &&
         !targetElements.some((element) => element.type === "freedraw")) ||
       getSelectedElements(elementsMap, appState).some(
         (element) => element.type === "freedraw",
       ),
     align:
-      !isSingleElementBoundContainer && alignActionsPredicate(appState, app),
+      !isSingleElementBoundContainer &&
+      alignActionsPredicate(appState, app) &&
+      getSpreadsheetCellScope(
+        app.scene.getSelectedElements(appState),
+        elementsMap,
+      ) !== "across",
     distribute: targetElements.length > 2,
 
     // per-element actions

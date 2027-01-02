@@ -15,9 +15,13 @@ import {
   embeddableURLValidator,
   fixBindingsAfterDeletion,
   getCommonBounds,
+  getElementsInGroup,
   getEmbedLink,
   getLineHeightInPx,
+  getSpreadsheetGroupId,
   getTextAnchorRatios,
+  isBoundToContainer,
+  isSpreadsheetElement,
   isTextElement,
   makeNextSelectedElementIds,
   maybeParseEmbedSrc,
@@ -37,7 +41,7 @@ import type {
 } from "@excalidraw/element/types";
 
 import { actionCopy, actionCut } from "../actions";
-import { tryParseSpreadsheet } from "../charts";
+import { tryParseSpreadsheet, tryParseTable } from "../charts";
 import { parseClipboard, parseDataTransferEvent } from "../clipboard";
 import { ImageURLToFile, SVGStringToFile } from "../data/blob";
 import { t } from "../i18n";
@@ -56,7 +60,10 @@ import type {
   PastedMixedContent,
 } from "../clipboard";
 import type App from "./App";
-import type { AppState, Offsets } from "../types";
+import type { AppState, Offsets, ToastAction } from "../types";
+
+/** a pasted text, and the cells of the table it is, row by row */
+type PastedTable = { text: string; rows: string[][] };
 
 let IS_PLAIN_PASTE = false;
 let IS_PLAIN_PASTE_TIMER = 0;
@@ -69,14 +76,15 @@ type AppClipboardDependencies = {
  * The clipboard: cut and copy (through their actions), and paste — the
  * pasted data parsed (`pasteFromClipboard`) and inserted as whatever it is
  * (`insertClipboardContent`): images or SVG code, elements, a Mermaid
- * definition, embeddable URLs, a spreadsheet (as a chart), mixed content,
- * or text. Pasted elements go in through `app.addElementsFromPasteOrLibrary`,
+ * definition, embeddable URLs, a table (as a chart, or a spreadsheet), mixed
+ * content, or text. Pasted elements go in through `app.addElementsFromPasteOrLibrary`,
  * as a library item or a drop does.
  */
 export class AppClipboard {
   /**
-   * The toast offering to have the text pasted last the other way (split
-   * into lines, or as one element), while it's offered.
+   * The toast offering to have what's been pasted last another way (a text
+   * split into lines, as one element, or as a spreadsheet), while it's
+   * offered.
    */
   private pasteToast: AppState["toast"] = null;
 
@@ -163,8 +171,17 @@ export class AppClipboard {
       }
     }
 
+    const table = isPlainPaste
+      ? null
+      : this.parseTable(data.text, { x: sceneX, y: sceneY });
+    // as last chosen from the toast after a paste, as `splitOnPaste` is
+    const asSpreadsheet = !!table && this.app.state.spreadsheetOnPaste;
+
     // ------------------- Images or SVG code -------------------
-    const imageFiles = dataTransferFiles.map((data) => data.file);
+    // (cells copied from a spreadsheet app come as an image of them, too)
+    const imageFiles = asSpreadsheet
+      ? []
+      : dataTransferFiles.map((data) => data.file);
 
     if (imageFiles.length === 0 && data.text && !isPlainPaste) {
       const trimmedText = data.text.trim();
@@ -177,7 +194,12 @@ export class AppClipboard {
 
     if (imageFiles.length > 0) {
       if (this.app.isToolSupported("image")) {
-        await this.app.insertImages(imageFiles, sceneX, sceneY);
+        const images = await this.app.insertImages(imageFiles, sceneX, sceneY);
+        if (table && images.length) {
+          this.showPasteToast(t("toast.pastedAsImage"), [
+            this.getSpreadsheetAction(images, table),
+          ]);
+        }
       } else {
         this.app.setState({ errorMessage: t("errors.imageToolNotSupported") });
       }
@@ -298,8 +320,46 @@ export class AppClipboard {
       return;
     }
 
+    // ------------------- Table, as a spreadsheet -------------------
+    if (asSpreadsheet) {
+      const sheet = this.app.spreadsheet.insertTable(table.rows, {
+        x: sceneX,
+        y: sceneY,
+      });
+      this.showPasteToast(t("toast.pastedAsSpreadsheet"), [
+        {
+          label: t("toast.pasteAsText"),
+          onClick: () => {
+            this.app.setState({ spreadsheetOnPaste: false });
+            this.replaceSpreadsheetWithText(sheet.id, table);
+          },
+        },
+      ]);
+      return;
+    }
+
     // ------------------- Text -------------------
-    this.addTextFromPaste(data.text, isPlainPaste);
+    this.addTextFromPaste(data.text, { isPlainPaste, table });
+  }
+
+  /**
+   * The table that the text is, if it can be pasted as a spreadsheet: not on a
+   * phone, which shows no toast to have it another way from, nor in a cell, as
+   * spreadsheets aren't nested
+   */
+  private parseTable(
+    text: string | undefined,
+    at: Readonly<{ x: number; y: number }>,
+  ): PastedTable | null {
+    if (
+      !text ||
+      this.app.editorInterface.formFactor === "phone" ||
+      this.app.spreadsheet.getFocusedGroupId(at)
+    ) {
+      return null;
+    }
+    const rows = tryParseTable(text);
+    return rows && { text, rows };
   }
 
   /**
@@ -436,20 +496,35 @@ export class AppClipboard {
       if (textNodes.length) {
         this.addTextFromPaste(
           textNodes.map((node) => node.value).join("\n\n"),
-          isPlainPaste,
+          { isPlainPaste },
         );
       }
     }
   }
 
-  private addTextFromPaste(text: string, isPlainPaste = false) {
-    const { x, y } = viewportCoordsToSceneCoords(
-      {
-        clientX: this.app.viewport.lastPosition.x,
-        clientY: this.app.viewport.lastPosition.y,
-      },
-      this.app.state,
-    );
+  private addTextFromPaste(
+    text: string,
+    {
+      isPlainPaste = false,
+      table = null,
+      at,
+    }: {
+      isPlainPaste?: boolean;
+      /** the table it is, to be offered as a spreadsheet */
+      table?: PastedTable | null;
+      /** what it's centered at: the pointer by default */
+      at?: Readonly<{ x: number; y: number }>;
+    } = {},
+  ) {
+    const { x, y } =
+      at ??
+      viewportCoordsToSceneCoords(
+        {
+          clientX: this.app.viewport.lastPosition.x,
+          clientY: this.app.viewport.lastPosition.y,
+        },
+        this.app.state,
+      );
 
     const textElementProps = {
       x,
@@ -644,44 +719,113 @@ export class AppClipboard {
       return;
     }
     const single: ExcalidrawTextElement | null = singleTextElement;
+    const spreadsheetActions = table
+      ? [this.getSpreadsheetAction(textElements, table)]
+      : [];
     if (textElements.length > 1 && single) {
       const lineIds = textElements.map((element) => element.id);
-      this.showPasteToast(
-        t("toast.pastedAsTextElements"),
-        t("toast.pasteAsSingleText"),
-        () => {
-          this.app.setState({ splitOnPaste: false });
-          this.replaceTextLines(lineIds, single);
+      this.showPasteToast(t("toast.pastedAsTextElements"), [
+        {
+          label: t("toast.pasteAsSingleText"),
+          onClick: () => {
+            this.app.setState({ splitOnPaste: false });
+            this.replaceTextLines(lineIds, single);
+          },
         },
-      );
+        ...spreadsheetActions,
+      ]);
     } else if (getTextLines(textElements[0]).length > 1) {
       const [{ id }] = textElements;
-      this.showPasteToast(
-        t("toast.pastedAsSingleText"),
-        t("toast.splitIntoTextElements"),
-        () => {
-          this.app.setState({ splitOnPaste: true });
-          this.splitTextIntoLines(id);
+      this.showPasteToast(t("toast.pastedAsSingleText"), [
+        {
+          label: t("toast.splitIntoTextElements"),
+          onClick: () => {
+            this.app.setState({ splitOnPaste: true });
+            this.splitTextIntoLines(id);
+          },
         },
-      );
+        ...spreadsheetActions,
+      ]);
+    } else if (spreadsheetActions.length) {
+      this.showPasteToast(t("toast.pastedAsSingleText"), spreadsheetActions);
     }
   }
 
-  /** the toast offering to have the text just pasted the other way */
-  private showPasteToast(message: string, label: string, onClick: () => void) {
+  /** the toast offering to have what's just been pasted another way */
+  private showPasteToast(message: string, actions: readonly ToastAction[]) {
     this.pasteToast = {
       message,
-      action: {
+      action: actions.map(({ label, onClick }) => ({
         label,
         onClick: () => {
           onClick();
           // the button's gone with the toast, and the focus with it
           this.app.focusContainer();
         },
-      },
+      })),
       duration: 8000,
     };
     this.app.setToast(this.pasteToast);
+  }
+
+  /** has the table, pasted as these texts or images, as a spreadsheet instead */
+  private getSpreadsheetAction(
+    pasted: readonly ExcalidrawElement[],
+    { rows }: PastedTable,
+  ): ToastAction {
+    const ids = pasted.map((element) => element.id);
+    return {
+      label: t("toast.convertToSpreadsheet"),
+      onClick: () => {
+        this.app.setState({ spreadsheetOnPaste: true });
+        this.replaceWithSpreadsheet(ids, rows);
+      },
+    };
+  }
+
+  /** replaces what a table was pasted as, in its place (one step to undo) */
+  private replaceWithSpreadsheet(
+    elementIds: readonly ExcalidrawElement["id"][],
+    rows: PastedTable["rows"],
+  ) {
+    const elements = elementIds.flatMap(
+      (id) => this.app.scene.getNonDeletedElement(id) ?? [],
+    );
+    if (
+      elements.length < elementIds.length ||
+      elements.some((element) => isBoundToContainer(element))
+    ) {
+      return;
+    }
+    const { sheet, elements: sheetElements } = this.app.spreadsheet.createTable(
+      rows,
+      getCenter(elements),
+    );
+    this.replaceElements(elements, sheetElements);
+    this.app.selection.clear();
+    this.app.selection.select(sheet.id);
+  }
+
+  /**
+   * Replaces the spreadsheet a table was pasted as with its text, which is then
+   * pasted there as any other is (one step to undo)
+   */
+  private replaceSpreadsheetWithText(
+    sheetId: ExcalidrawElement["id"],
+    table: PastedTable,
+  ) {
+    const sheet = this.app.scene.getNonDeletedElement(sheetId);
+    if (!isSpreadsheetElement(sheet)) {
+      return;
+    }
+    const groupId = getSpreadsheetGroupId(sheet);
+    this.removeElements(
+      groupId
+        ? getElementsInGroup(this.app.scene.getNonDeletedElements(), groupId)
+        : [sheet],
+    );
+    this.app.selection.clear();
+    this.addTextFromPaste(table.text, { table, at: getCenter([sheet]) });
   }
 
   /** splits a text into an element per line, in its place (one step to undo) */
@@ -697,7 +841,7 @@ export class AppClipboard {
     }
     const lines = this.layoutTextLines(element);
     if (lines) {
-      this.replaceTextElements([element], lines);
+      this.replaceElements([element], lines);
     }
   }
 
@@ -789,7 +933,7 @@ export class AppClipboard {
       x: x + single.width / 2,
       y: first.y + single.height / 2,
     });
-    this.replaceTextElements(lines, [
+    this.replaceElements(lines, [
       newElementWith(single, {
         x,
         y: first.y,
@@ -798,22 +942,27 @@ export class AppClipboard {
     ]);
   }
 
+  /** deletes the elements, arrows bound to them let go of */
+  private removeElements(elements: readonly ExcalidrawElement[]) {
+    fixBindingsAfterDeletion(this.app.scene.getNonDeletedElements(), elements);
+    for (const element of elements) {
+      this.app.scene.mutateElement(element, { isDeleted: true });
+    }
+  }
+
   /**
-   * Replaces texts with others, selected: in the first one's place in the
+   * Replaces elements with others, selected: in the first one's place in the
    * layer order (but for those in another frame, which join its children),
    * arrows bound to the replaced ones let go of. One step to undo.
    */
-  private replaceTextElements(
-    previous: readonly ExcalidrawTextElement[],
-    next: readonly ExcalidrawTextElement[],
+  private replaceElements(
+    previous: readonly ExcalidrawElement[],
+    next: readonly ExcalidrawElement[],
   ) {
     const [first] = previous;
-    fixBindingsAfterDeletion(this.app.scene.getNonDeletedElements(), previous);
-    for (const element of previous) {
-      this.app.scene.mutateElement(element, { isDeleted: true });
-    }
+    this.removeElements(previous);
     const [inPlace, inOtherFrame] = next.reduce(
-      (acc: [ExcalidrawTextElement[], ExcalidrawTextElement[]], element) => {
+      (acc: [ExcalidrawElement[], ExcalidrawElement[]], element) => {
         acc[
           element.frameId === null || element.frameId === first.frameId ? 0 : 1
         ].push(element);
@@ -835,6 +984,11 @@ export class AppClipboard {
     });
   }
 }
+
+const getCenter = (elements: readonly ExcalidrawElement[]) => {
+  const [x1, y1, x2, y2] = getCommonBounds(elements);
+  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+};
 
 /**
  * A text's lines (blank ones dropped), each as it's wrapped in the text:

@@ -8,6 +8,8 @@ import type {
 import type {
   ListMarkerAdvance,
   MaybeTransformHandleType,
+  SpreadsheetCellPosition,
+  SpreadsheetLine,
 } from "@excalidraw/element";
 
 import type {
@@ -21,6 +23,7 @@ import type {
   ExcalidrawEmbeddableElement,
   ExcalidrawMagicFrameElement,
   ExcalidrawFrameLikeElement,
+  ExcalidrawSpreadsheetElement,
   OrderedExcalidrawElement,
   ExcalidrawTextElement,
   StrokeVariability,
@@ -237,6 +240,7 @@ export type InteractiveCanvasAppState = Readonly<
     activeEmbeddable: AppState["activeEmbeddable"];
     selectionElement: AppState["selectionElement"];
     selectedGroupIds: AppState["selectedGroupIds"];
+    selectedSpreadsheetCell: AppState["selectedSpreadsheetCell"];
     selectedLinearElement: AppState["selectedLinearElement"];
     multiElement: AppState["multiElement"];
     newElement: AppState["newElement"];
@@ -316,6 +320,8 @@ export type ScrollConstraints = {
   offsets?: Offsets;
 };
 
+export type ToastAction = { label: string; onClick: () => void };
+
 export interface AppState extends ElementsState {
   contextMenu: {
     items: ContextMenuItems;
@@ -345,6 +351,12 @@ export interface AppState extends ElementsState {
    * element per line (set from the toast shown after such a paste)
    */
   splitOnPaste: boolean;
+  /**
+   * user preference whether a table (CSV, TSV) is pasted as a spreadsheet, if
+   * there's no choice of charts for it (set from the toast shown after such a
+   * paste)
+   */
+  spreadsheetOnPaste: boolean;
   /**
    * user preference for what the wheel does: with a `trackpad` a plain wheel
    * pans; with a `mouse` a plain wheel zooms. Ctrl/cmd+wheel (how a pinch is
@@ -443,8 +455,8 @@ export interface AppState extends ElementsState {
     message: React.ReactNode;
     closable?: boolean;
     duration?: number;
-    /** a link-like button after the message; it closes the toast, too */
-    action?: { label: string; onClick: () => void };
+    /** link-like button(s) after the message; these close the toast, too */
+    action?: ToastAction | readonly ToastAction[];
   } | null;
   zenModeEnabled: boolean;
   minimapEnabled: boolean;
@@ -467,6 +479,20 @@ export interface AppState extends ElementsState {
 
   /** image cropping */
   isCropping: boolean;
+
+  /**
+   * The selected cell of the spreadsheet being edited (see `editingGroupId`),
+   * as opposed to selected elements in it. With only text in it (or color),
+   * it's the container of that which is selected instead.
+   *
+   * Or the selected rows, or columns, first the one the selection started at:
+   * along with all the elements in them, for what's done to the selection to be
+   * done to them.
+   */
+  selectedSpreadsheetCell:
+    | SpreadsheetCellPosition
+    | readonly SpreadsheetLine[]
+    | null;
 
   /** null if no search matches found / search closed */
   searchMatches: Readonly<{
@@ -1339,6 +1365,7 @@ export type AppClassProperties = {
   getName: App["getName"];
   dismissLinearEditor: App["dismissLinearEditor"];
   flowchart: App["flowchart"];
+  spreadsheet: App["spreadsheet"];
   drawShape: App["drawShape"];
   arrowText: App["arrowText"];
   text: App["text"];
@@ -1418,6 +1445,15 @@ export type PointerDownState = Readonly<{
     // one, cycling through the elements under the pointer (determined on the
     // initial pointer down event)
     cycleTarget: NonDeleted<ExcalidrawElement> | null;
+    // The cell that a click selects, of the focused spreadsheet if none of the
+    // elements in it is hit, or of the selected one (determined on the initial
+    // pointer down event: it may deselect the spreadsheet, and the text whose
+    // editing it ends may resize the cells)
+    spreadsheetCell:
+      | (SpreadsheetCellPosition & {
+          sheetId: ExcalidrawSpreadsheetElement["id"];
+        })
+      | null;
     // Whether selected element(s) were duplicated, might change during the
     // pointer interaction
     hasBeenDuplicated: boolean;

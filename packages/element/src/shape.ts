@@ -143,7 +143,7 @@ export const isDrawnTheSame = (a: ExcalidrawElement, b: ExcalidrawElement) => {
 };
 
 export class ShapeCache {
-  private static rg = new RoughGenerator();
+  static readonly rg = new RoughGenerator();
   private static cache = new WeakMap<
     ExcalidrawElement,
     { shape: ElementShape; theme: ElementsState["theme"] }
@@ -265,6 +265,17 @@ const getDashArrayDashed = (strokeWidth: number) => [8, 8 + strokeWidth];
 
 const getDashArrayDotted = (strokeWidth: number) => [1.5, 6 + strokeWidth];
 
+/** the dashes of the element's stroke, `null` for a solid one */
+export const getStrokeDashArray = ({
+  strokeStyle,
+  strokeWidth,
+}: Pick<ExcalidrawElement, "strokeStyle" | "strokeWidth">) =>
+  strokeStyle === "dashed"
+    ? getDashArrayDashed(strokeWidth)
+    : strokeStyle === "dotted"
+    ? getDashArrayDotted(strokeWidth)
+    : null;
+
 function adjustRoughness(element: ExcalidrawElement): number {
   const roughness = element.roughness;
 
@@ -348,6 +359,7 @@ export const generateRoughOptions = (
       return options;
     }
     case "arrow":
+    case "spreadsheet":
       return options;
     default: {
       throw new Error(`Unimplemented type ${element.type}`);
@@ -911,6 +923,17 @@ export const generateLinearCollisionShape = (
   }
 };
 
+/** the outline of a rectangular element, with its corners as round as they are */
+export const getRoundedRectanglePath = (element: ExcalidrawElement) => {
+  const { width: w, height: h } = element;
+  const r = getCornerRadius(Math.min(w, h), element);
+  return `M ${r} 0 L ${w - r} 0 Q ${w} 0, ${w} ${r} L ${w} ${
+    h - r
+  } Q ${w} ${h}, ${w - r} ${h} L ${r} ${h} Q 0 ${h}, 0 ${
+    h - r
+  } L 0 ${r} Q 0 0, ${r} 0`;
+};
+
 /**
  * Generates the roughjs shape for given element.
  *
@@ -935,6 +958,8 @@ const _generateElementShape = (
 ): ElementShape => {
   const isDarkMode = theme === THEME.DARK;
   switch (element.type) {
+    // (of spreadsheets, that's only the frame: see `getSpreadsheetPath`)
+    case "spreadsheet":
     case "rectangle":
     case "iframe":
     case "embeddable": {
@@ -943,15 +968,8 @@ const _generateElementShape = (
       // when the src url is not set
 
       if (element.roundness) {
-        const w = element.width;
-        const h = element.height;
-        const r = getCornerRadius(Math.min(w, h), element);
         shape = generator.path(
-          `M ${r} 0 L ${w - r} 0 Q ${w} 0, ${w} ${r} L ${w} ${
-            h - r
-          } Q ${w} ${h}, ${w - r} ${h} L ${r} ${h} Q 0 ${h}, 0 ${
-            h - r
-          } L 0 ${r} Q 0 0, ${r} 0`,
+          getRoundedRectanglePath(element),
           generateRoughOptions(
             modifyIframeLikeForRoughOptions(
               element,
@@ -1275,6 +1293,7 @@ export const getElementShape = <Point extends GlobalPoint | LocalPoint>(
   switch (element.type) {
     case "rectangle":
     case "stickynote":
+    case "spreadsheet":
     case "diamond":
     case "frame":
     case "magicframe":

@@ -21,6 +21,7 @@ import {
 import { LinearElementEditor } from "../linearElementEditor";
 import { getHoveredElementForBinding, hitElementItself } from "../collision";
 import { moveArrowAboveBindable } from "../arrowStacking";
+import { withoutOtherSpreadsheetCells } from "../spreadsheetCells";
 
 import type {
   ElementsMap,
@@ -248,7 +249,14 @@ export const handleFocusPointDrag = (
   const bindingField = isStartBinding ? "startBinding" : "endBinding";
   const hit = getHoveredElementForBinding(
     point,
-    scene.getNonDeletedElements(),
+    withoutOtherSpreadsheetCells(
+      scene.getNonDeletedElements(),
+      [
+        arrow.id,
+        (isStartBinding ? arrow.endBinding : arrow.startBinding)?.elementId,
+      ],
+      elementsMap,
+    ),
     elementsMap,
     appState.zoom,
   );

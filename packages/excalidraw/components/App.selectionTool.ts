@@ -37,6 +37,9 @@ import {
   isLinearElement,
   isNonDeletedElement,
   isSelectedViaGroup,
+  getSpreadsheetCellScope,
+  isSpreadsheetElement,
+  isSpreadsheetLines,
   isStickyNoteElement,
   LinearElementEditor,
   makeNextSelectedElementIds,
@@ -82,7 +85,7 @@ import { isSelectionLikeTool } from "../appState";
 import { selectGroupsForSelectedElements } from "./App.selection";
 
 import type React from "react";
-import type { PointerDownState } from "../types";
+import type { AppState, PointerDownState } from "../types";
 import type App from "./App";
 
 /** how far (px) the pointer moves before a quick press drags the selection */
@@ -101,9 +104,14 @@ const DRAG_HOLD_DURATION = 100;
 export class AppSelectionTool {
   constructor(private app: App) {}
 
-  clearSelectionIfNotUsingSelection = (): void => {
+  clearSelectionIfNotUsingSelection = (
+    origin: PointerDownState["origin"],
+  ): void => {
     if (!isSelectionLikeTool(this.app.state.activeTool.type)) {
-      this.app.selection.clear();
+      this.app.selection.clear({
+        // what's drawn on a focused spreadsheet goes in its cells
+        editingGroupId: this.app.spreadsheet.getFocusedGroupId(origin),
+      });
     }
   };
 
@@ -117,6 +125,18 @@ export class AppSelectionTool {
     if (isSelectionLikeTool(this.app.state.activeTool.type)) {
       if (this.app.duplicate.hitEditedElement(pointerDownState)) {
         return false;
+      }
+
+      const lineButton = this.app.spreadsheet.getLineButtonAt(
+        pointerDownState.origin,
+        event.pointerType,
+      );
+      if (lineButton) {
+        this.app.spreadsheet.pressLineButton(
+          lineButton,
+          pointerDownState.origin,
+        );
+        return true;
       }
 
       const elementsMap = this.app.scene.getNonDeletedElementsMap();
@@ -170,7 +190,21 @@ export class AppSelectionTool {
             ),
           );
         }
+        // the handles reach into the cells next to the selected one
+        pointerDownState.hit.spreadsheetCell =
+          this.app.spreadsheet.getCellToSelect(pointerDownState.origin, event, {
+            isHandle: true,
+          });
       } else {
+        if (
+          this.app.spreadsheet.handleKnobPointerDown(
+            event,
+            pointerDownState.origin,
+          )
+        ) {
+          return true;
+        }
+
         if (this.app.state.selectedLinearElement) {
           const linearElementEditor = this.app.state.selectedLinearElement;
           const ret = LinearElementEditor.handlePointerDown(
@@ -329,6 +363,14 @@ export class AppSelectionTool {
         }
 
         const hitElement = pointerDownState.hit.element;
+        if (!this.app.state.selectedLinearElement?.isEditing) {
+          pointerDownState.hit.spreadsheetCell =
+            this.app.spreadsheet.getCellToSelect(
+              pointerDownState.origin,
+              event,
+              { hitElement },
+            );
+        }
         const someHitElementIsSelected =
           pointerDownState.hit.allHitElements.some((element) =>
             this.app.selection.isASelectedElement(element),
@@ -348,7 +390,14 @@ export class AppSelectionTool {
               hitElement?.id !==
                 this.app.state.selectedLinearElement?.elementId))
         ) {
-          this.clearSelection(hitElement);
+          this.clearSelection(
+            hitElement,
+            // (an element hit outside of a focused spreadsheet may be dragged
+            // in: see `handleSelectionOnPointerUp()` for when it's only clicked)
+            this.app.spreadsheet.getFocusedGroupId(
+              hitElement ? undefined : pointerDownState.origin,
+            ),
+          );
         }
 
         if (this.app.state.selectedLinearElement?.isEditing) {
@@ -410,7 +459,8 @@ export class AppSelectionTool {
             // if we are currently editing a group, exiting editing mode and deselect the group.
             if (
               this.app.state.editingGroupId &&
-              !isElementInGroup(hitElement, this.app.state.editingGroupId)
+              !isElementInGroup(hitElement, this.app.state.editingGroupId) &&
+              !this.app.spreadsheet.focused
             ) {
               this.app.selection.clear();
             }
@@ -588,8 +638,10 @@ export class AppSelectionTool {
     const transformHandleType = pointerDownState.resize.handleType;
 
     if (
-      // Frames cannot be rotated.
-      (selectedFrames.length > 0 && transformHandleType === "rotation") ||
+      // Frames cannot be rotated, and neither can spreadsheets.
+      ((selectedFrames.length > 0 ||
+        selectedElements.some(isSpreadsheetElement)) &&
+        transformHandleType === "rotation") ||
       // Elbow arrows cannot be transformed (resized or rotated).
       (selectedElements.length === 1 && isElbowArrow(selectedElements[0]))
     ) {
@@ -717,6 +769,14 @@ export class AppSelectionTool {
         this.app.renderEnvironment,
       )
     ) {
+      if (transformHandleType) {
+        this.app.spreadsheet.handleResize(
+          selectedElements,
+          transformHandleType,
+          shouldResizeFromCenter(event),
+        );
+      }
+
       const elementsToHighlight = new Set<NonDeletedExcalidrawElement>();
       selectedFrames.forEach((frame) => {
         getElementsInResizingFrame(
@@ -1114,7 +1174,11 @@ export class AppSelectionTool {
           }
 
           prevState = !shouldReuseSelection
-            ? { ...prevState, selectedGroupIds: {}, editingGroupId: null }
+            ? {
+                ...prevState,
+                selectedGroupIds: {},
+                editingGroupId: this.app.spreadsheet.getFocusedGroupId(),
+              }
             : prevState;
 
           return {
@@ -1154,6 +1218,7 @@ export class AppSelectionTool {
    */
   handleSelectionDragOnPointerUp = (childEvent: PointerEvent) => {
     const sceneCoords = viewportCoordsToSceneCoords(childEvent, this.app.state);
+    this.app.spreadsheet.dropPoint = sceneCoords;
     // update the relationships between selected elements and frames
     const selectedElements = this.app.scene.getSelectedElements(this.app.state);
     const topLayerFrame = this.app.getTopLayerFrameAtSceneCoords(sceneCoords, {
@@ -1163,6 +1228,10 @@ export class AppSelectionTool {
     let nextElements = this.app.scene.getElementsMapIncludingDeleted();
 
     const updateGroupIdsAfterEditingGroup = (elements: ExcalidrawElement[]) => {
+      // (none are in the group if they're dragged over a focused spreadsheet)
+      elements = elements.filter((element) =>
+        isElementInGroup(element, this.app.state.editingGroupId!),
+      );
       if (elements.length > 0) {
         for (const element of elements) {
           const index = element.groupIds.indexOf(
@@ -1181,6 +1250,8 @@ export class AppSelectionTool {
         nextElements.forEach((element) => {
           if (
             element.groupIds.length &&
+            // (the group is its own, also while there's nothing in its cells)
+            !isSpreadsheetElement(element) &&
             getElementsInGroup(
               nextElements,
               element.groupIds[element.groupIds.length - 1],
@@ -1197,7 +1268,7 @@ export class AppSelectionTool {
         });
 
         this.app.setState({
-          editingGroupId: null,
+          editingGroupId: this.app.spreadsheet.getFocusedGroupId(),
         });
       }
     };
@@ -1251,7 +1322,9 @@ export class AppSelectionTool {
    * its line points is hovered, nor does an elbow arrow, a two-point line or
    * arrow, (on mobile devices) any line or arrow, or the text being edited
    * (none are drawn for it; see `AppText.getEditedTextResizeHandleAt()` for
-   * its sides). The selection has none in the element link selector.
+   * its sides), or a text cell of a spreadsheet. The selection has none in the
+   * element link selector, nor if it's a spreadsheet's rows or columns, or in
+   * several of its cells.
    */
   getTransformHandleAt(
     selectedElements: readonly NonDeletedExcalidrawElement[],
@@ -1263,7 +1336,14 @@ export class AppSelectionTool {
     transformHandleType: TransformHandleType;
   } | null {
     const { state, editorInterface } = this.app;
-    if (state.openDialog?.name === "elementLinkSelector") {
+    if (
+      state.openDialog?.name === "elementLinkSelector" ||
+      isSpreadsheetLines(state.selectedSpreadsheetCell) ||
+      getSpreadsheetCellScope(
+        selectedElements,
+        this.app.scene.getNonDeletedElementsMap(),
+      ) === "across"
+    ) {
       return null;
     }
 
@@ -1338,6 +1418,19 @@ export class AppSelectionTool {
 
     const hitElement = pointerDownState.hit.element;
 
+    // clicking an element outside of the focused spreadsheet, rather than
+    // dragging it in, leaves it
+    if (
+      hitElement &&
+      !pointerDownState.drag.hasOccurred &&
+      !pointerDownState.resize.isResizing &&
+      this.app.spreadsheet.focused &&
+      !isElementInGroup(hitElement, this.app.state.editingGroupId!) &&
+      !this.app.spreadsheet.getFocusedGroupId(pointerDownState.origin)
+    ) {
+      this.app.setState({ editingGroupId: null });
+    }
+
     // alt-click: select the element below the selected one
     const cycleTarget =
       !pointerDownState.drag.hasOccurred && !this.app.state.isResizing
@@ -1345,6 +1438,17 @@ export class AppSelectionTool {
         : null;
     if (cycleTarget) {
       this.app.selection.select(cycleTarget);
+    } else if (
+      pointerDownState.hit.spreadsheetCell &&
+      this.isClickOfCell(childEvent, pointerDownState)
+    ) {
+      this.app.spreadsheet.selectCell(pointerDownState.hit.spreadsheetCell, {
+        hitElement,
+        toggle: childEvent.shiftKey,
+      });
+      // (text that's hit is only edited once it's selected)
+      pointerDownState.hit.wasAddedToSelection = true;
+      return false;
     }
 
     if (
@@ -1445,6 +1549,12 @@ export class AppSelectionTool {
       !this.app.state.isResizing &&
       // only hitting the bounding box of the previous hit element
       ((hitElement &&
+        // (the lines between a spreadsheet's cells are part of it, too)
+        !this.app.hitElementFigure(
+          pointFrom(pointerDownState.origin.x, pointerDownState.origin.y),
+          hitElement,
+          this.app.getElementHitThreshold(hitElement),
+        ) &&
         hitElementBoundingBoxOnly(
           {
             point: pointFrom(
@@ -1468,7 +1578,11 @@ export class AppSelectionTool {
         this.app.actionManager.executeAction(actionToggleLinearEditor);
       } else {
         // Deselect selected elements
-        this.app.selection.clear();
+        this.app.selection.clear({
+          editingGroupId: this.app.spreadsheet.getFocusedGroupId(
+            pointerDownState.origin,
+          ),
+        });
       }
       // reset cursor
       this.app.cursor.set(CURSOR_TYPE.AUTO);
@@ -1478,7 +1592,37 @@ export class AppSelectionTool {
     return false;
   };
 
-  clearSelection(hitElement: ExcalidrawElement | null): void {
+  /**
+   * Whether the pointer up ends a click, given that a spreadsheet's cell has
+   * been hit: one that may wobble, but that hasn't dragged or resized the
+   * selection, or selected something with a box or the lasso.
+   */
+  private isClickOfCell(
+    event: PointerEvent,
+    pointerDownState: PointerDownState,
+  ) {
+    const { state, lastPointerDownEvent: start } = this.app;
+    return (
+      // (not one replayed for a missing pointer up, e.g. on a pinch)
+      event.type === "pointerup" &&
+      !!start &&
+      Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <
+        DRAGGING_THRESHOLD &&
+      !pointerDownState.drag.hasOccurred &&
+      !state.isResizing &&
+      !state.isRotating &&
+      !(
+        (pointerDownState.boxSelection.hasOccurred ||
+          state.activeTool.type === "lasso") &&
+        isSomeElementSelected(this.app.scene.getNonDeletedElements(), state)
+      )
+    );
+  }
+
+  clearSelection(
+    hitElement: ExcalidrawElement | null,
+    editingGroupId: AppState["editingGroupId"] = null,
+  ): void {
     this.app.setState((prevState) => ({
       selectedElementIds: makeNextSelectedElementIds({}, prevState),
       activeEmbeddable: null,
@@ -1490,13 +1634,14 @@ export class AppSelectionTool {
         hitElement != null &&
         isElementInGroup(hitElement, prevState.editingGroupId)
           ? prevState.editingGroupId
-          : null,
+          : editingGroupId,
     }));
     this.app.setState({
       selectedElementIds: makeNextSelectedElementIds({}, this.app.state),
       activeEmbeddable: null,
       previousSelectedElementIds: this.app.state.selectedElementIds,
       selectedLinearElement: null,
+      selectedSpreadsheetCell: null,
     });
   }
 

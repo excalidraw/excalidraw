@@ -648,6 +648,7 @@ export const intersectElementWithLineSegment = (
       );
     case "rectangle":
     case "stickynote":
+    case "spreadsheet":
     case "image":
     case "iframe":
     case "embeddable":

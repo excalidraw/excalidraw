@@ -82,6 +82,7 @@ export const actionAlignTop = register({
   label: "labels.alignTop",
   icon: AlignTopIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, appProps, app) =>
     alignActionsPredicate(appState, app),
   perform: (elements, appState, _, app) => {
@@ -116,6 +117,7 @@ export const actionAlignBottom = register({
   label: "labels.alignBottom",
   icon: AlignBottomIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, appProps, app) =>
     alignActionsPredicate(appState, app),
   perform: (elements, appState, _, app) => {
@@ -150,6 +152,7 @@ export const actionAlignLeft = register({
   label: "labels.alignLeft",
   icon: AlignLeftIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, appProps, app) =>
     alignActionsPredicate(appState, app),
   perform: (elements, appState, _, app) => {
@@ -184,6 +187,7 @@ export const actionAlignRight = register({
   label: "labels.alignRight",
   icon: AlignRightIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, appProps, app) =>
     alignActionsPredicate(appState, app),
   perform: (elements, appState, _, app) => {
@@ -218,6 +222,7 @@ export const actionAlignVerticallyCentered = register({
   label: "labels.centerVertically",
   icon: CenterVerticallyIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, appProps, app) =>
     alignActionsPredicate(appState, app),
   perform: (elements, appState, _, app) => {
@@ -248,6 +253,7 @@ export const actionAlignHorizontallyCentered = register({
   label: "labels.centerHorizontally",
   icon: CenterHorizontallyIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, appProps, app) =>
     alignActionsPredicate(appState, app),
   perform: (elements, appState, _, app) => {

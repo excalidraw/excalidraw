@@ -50,6 +50,7 @@ import {
   ExportImageIcon,
   mermaidLogoIcon,
   brainIconThin,
+  spreadsheetIcon,
   LibraryIcon,
   historyCommandIcon,
 } from "../icons";
@@ -391,6 +392,7 @@ function CommandPaletteInner({
             // else the action requires
             predicate: (elements, appState, appProps, app) =>
               getSelectedElements(elements, appState).length > 0 &&
+              !actionManager.isActionBlockedByCells(action) &&
               (!action.predicate ||
                 action.predicate(elements, appState, appProps, app)),
           }),
@@ -550,12 +552,13 @@ function CommandPaletteInner({
           predicate: (elements, appState) => {
             const selectedElements = getSelectedElements(elements, appState);
             return (
-              selectedElements.length > 0 &&
-              canChangeBackgroundColor(
-                appState,
-                selectedElements,
-                arrayToMap(elements),
-              )
+              (selectedElements.length > 0 &&
+                canChangeBackgroundColor(
+                  appState,
+                  selectedElements,
+                  arrayToMap(elements),
+                )) ||
+              app.spreadsheet.getSelectedEmptyCells().length > 0
             );
           },
           perform: () => {
@@ -620,6 +623,18 @@ function CommandPaletteInner({
           viewMode: false,
           perform: () => {
             app.toggleLock();
+          },
+        },
+        {
+          label: `${t("element.spreadsheet")} (${
+            app.spreadsheet.defaultSize.rowCount
+          } × ${app.spreadsheet.defaultSize.columnCount})`,
+          category: DEFAULT_CATEGORIES.tools,
+          icon: spreadsheetIcon,
+          keywords: ["table", "grid", "sheet"],
+          viewMode: false,
+          perform: () => {
+            app.spreadsheet.insert();
           },
         },
         {

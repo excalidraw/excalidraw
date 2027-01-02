@@ -6,6 +6,7 @@ export const actionToggleWrap = register({
   name: "toggleWrap",
   label: "labels.toggleWrap",
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, _, app) =>
     app.scene.getSelectedElements(appState).length > 0,
   perform: (elements, appState, _, app) => app.wrap.toggle(elements, appState),

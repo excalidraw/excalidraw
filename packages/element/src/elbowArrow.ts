@@ -58,6 +58,7 @@ import {
 } from "./bounds";
 import { getHoveredElementForBinding } from "./collision";
 import { ELBOW_ARROW_CORNER_RADIUS } from "./shape";
+import { withoutOtherSpreadsheetCells } from "./spreadsheetCells";
 
 import type { Heading } from "./heading";
 import type {
@@ -1017,6 +1018,7 @@ export const updateElbowArrowPoints = (
 
   const elbowArrowData = getElbowArrowData(
     {
+      id: arrow.id,
       x: arrow.x,
       y: arrow.y,
       startBinding,
@@ -1179,6 +1181,8 @@ export const updateElbowArrowRoute = <T extends ExcalidrawElbowArrowElement>(
  */
 const getElbowArrowData = (
   arrow: {
+    /** (none for a part of an arrow) */
+    id?: ExcalidrawElbowArrowElement["id"];
     x: number;
     y: number;
     startBinding: FixedPointBinding | null;
@@ -1233,19 +1237,28 @@ const getElbowArrowData = (
   let hoveredEndElement = null;
   if (options?.isDragging && options?.isBindingEnabled !== false) {
     let elements: Ordered<NonDeletedExcalidrawElement>[] | undefined;
-    const hitTest = (point: GlobalPoint) =>
+    const hitTest = (
+      point: GlobalPoint,
+      otherBinding: FixedPointBinding | null,
+    ) =>
       getHoveredElement(
         point,
         elementsMap,
-        (elements ??= Array.from(elementsMap.values())),
+        withoutOtherSpreadsheetCells(
+          (elements ??= Array.from(elementsMap.values())),
+          [arrow.id, otherBinding?.elementId],
+          elementsMap,
+        ),
         zoom,
       ) || null;
     hoveredStartElement = startInside
       ? null
       : startRevertsToOrbit && arrow.startBinding
       ? boundStartElement
-      : hitTest(origStartGlobalPoint);
-    hoveredEndElement = endInside ? null : hitTest(origEndGlobalPoint);
+      : hitTest(origStartGlobalPoint, arrow.endBinding);
+    hoveredEndElement = endInside
+      ? null
+      : hitTest(origEndGlobalPoint, arrow.startBinding);
   } else {
     hoveredStartElement = boundStartElement;
     hoveredEndElement = boundEndElement;

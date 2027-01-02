@@ -2,6 +2,7 @@ import {
   fixBindingsAfterDeletion,
   getBoundTextElement,
   getNonDeletedElements,
+  getSpreadsheetCellScope,
   hasBoundTextElement,
   isArrowElement,
   isBoundToContainer,
@@ -82,7 +83,8 @@ const rebind = (
  * 3. labeled containers: unbinds their texts, keeping both selected
  * 4. a frame with any of its children, or all of a frame's children: removes
  *    the frame
- * 5. anything else without a frame: wraps it in a frame
+ * 5. anything else without a frame: wraps it in a frame, unless it's in the
+ *    cell of a spreadsheet
  *
  * While the selection it left stands, the next toggle takes (2) and (3) back:
  * the new containers (2) are removed rather than kept, and the unwrapped texts
@@ -187,7 +189,11 @@ export class AppWrap {
 
     if (
       selectedElements.length &&
-      !selectedElements.some((element) => isFrameLikeElement(element))
+      !selectedElements.some((element) => isFrameLikeElement(element)) &&
+      getSpreadsheetCellScope(
+        selectedElements,
+        this.app.scene.getNonDeletedElementsMap(),
+      ) === "outside"
     ) {
       return wrapInFrame(elements, appState, selectedElements, this.app);
     }

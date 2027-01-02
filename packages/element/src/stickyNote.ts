@@ -27,6 +27,10 @@ import { computeBoundTextPosition } from "./textElement";
 import { getBoundTextElement } from "./boundText";
 import { measureText } from "./textMeasurements";
 import { wrapText } from "./textWrapping";
+import {
+  getSpreadsheetOfElement,
+  isSpreadsheetTextCell,
+} from "./spreadsheetCells";
 import { isStickyNoteElement, isTextElement } from "./typeChecks";
 
 import type { RenderEnvironment } from "./renderEnvironment";
@@ -119,6 +123,17 @@ export const getColorUpdate = (
     return property === "backgroundColor"
       ? { backgroundColor: normalizeStickyNoteBackgroundColor(color) }
       : { strokeColor: normalizeStickyNoteStrokeColor(color) };
+  }
+  if (
+    property === "strokeColor" &&
+    element.type === "rectangle" &&
+    isTransparent(element.strokeColor)
+  ) {
+    const sheet = getSpreadsheetOfElement(element, elementsMap);
+    if (sheet && isSpreadsheetTextCell(element, sheet)) {
+      // (it colors the text, not a stroke around it: the grid is that)
+      return { strokeColor: element.strokeColor };
+    }
   }
   if (
     property === "strokeColor" &&

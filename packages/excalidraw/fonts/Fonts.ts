@@ -383,6 +383,32 @@ export class Fonts {
     this.fontFaceSet.check(getFontString(element), element.originalText || " ");
 
   /**
+   * Whether every font face the text elements need has loaded, those of
+   * built-in families included. `check()` can't be trusted with these (see
+   * above), so at least one face of each has to have arrived, too.
+   *
+   * `check()` is slow, hence once per family for all of its text.
+   */
+  public areTextsLoaded = (
+    elements: readonly ExcalidrawTextElement[],
+  ): boolean => {
+    const { fontFaceSet } = this;
+    if (!fontFaceSet) {
+      return true;
+    }
+    const charsPerFamily = Fonts.getCharsPerFamily(elements);
+    return Fonts.getUniqueFamilies(elements).every(
+      (fontFamily) =>
+        this.registry.registered.get(fontFamily)?.metadata.local ||
+        (this.isFamilyLoaded(fontFamily) &&
+          fontFaceSet.check(
+            getFontString({ fontFamily, fontSize: FONT_SIZES.sm }),
+            Fonts.getCharacters(charsPerFamily, fontFamily) || " ",
+          )),
+    );
+  };
+
+  /**
    * Swap the family's font faces whose file failed to download for fresh
    * ones. A failed `FontFace` stays failed - the browser never fetches it
    * again, and loading its family keeps rejecting - so without this a

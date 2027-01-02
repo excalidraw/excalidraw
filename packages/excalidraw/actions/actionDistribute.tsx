@@ -76,6 +76,7 @@ export const distributeHorizontally = register({
   label: "labels.distributeHorizontally",
   icon: DistributeHorizontallyIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
     return {
@@ -109,6 +110,7 @@ export const distributeVertically = register({
   label: "labels.distributeVertically",
   icon: DistributeVerticallyIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, _, app) => enableActionGroup(appState, app),
   perform: (elements, appState, _, app) => {
     return {

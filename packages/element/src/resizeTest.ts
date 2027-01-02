@@ -17,6 +17,7 @@ import type { Bounds } from "@excalidraw/common";
 import type { Zoom } from "@excalidraw/common";
 
 import { getElementAbsoluteCoords } from "./bounds";
+import { isTextCellOfSpreadsheet } from "./spreadsheetCells";
 import {
   getTransformHandlesFromCoords,
   getTransformHandles,
@@ -58,7 +59,11 @@ export const resizeTest = <Point extends GlobalPoint | LocalPoint>(
   pointerType: PointerType,
   editorInterface: EditorInterface,
 ): MaybeTransformHandleType => {
-  if (!appState.selectedElementIds[element.id]) {
+  if (
+    !appState.selectedElementIds[element.id] ||
+    // (nor from its sides)
+    isTextCellOfSpreadsheet(element, elementsMap)
+  ) {
     return false;
   }
 

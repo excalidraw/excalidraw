@@ -2674,6 +2674,63 @@ export const arrangeIcon = createIcon(
   tablerIconProps,
 );
 
+// tabler-icons: table
+export const spreadsheetIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14" />
+    <path d="M3 10h18" />
+    <path d="M10 3v18" />
+  </g>,
+  tablerIconProps,
+);
+
+// a column of cells, and a plus on its right (which is where the new one goes in
+// right-to-left languages, too: not to be mirrored)
+export const addColumnRightIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M5 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2" />
+    <path d="M3 9h9" />
+    <path d="M3 15h9" />
+    <path d="M16 12h6" />
+    <path d="M19 9v6" />
+  </g>,
+  tablerIconProps,
+);
+
+// addColumnRightIcon transposed: a row of cells, and a plus below it
+export const addRowBelowIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-5a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2" />
+    <path d="M9 3v9" />
+    <path d="M15 3v9" />
+    <path d="M12 16v6" />
+    <path d="M9 19h6" />
+  </g>,
+  tablerIconProps,
+);
+
+// addColumnRightIcon with a minus instead
+export const removeColumnIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M5 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2" />
+    <path d="M3 9h9" />
+    <path d="M3 15h9" />
+    <path d="M16 12h6" />
+  </g>,
+  tablerIconProps,
+);
+
+// addRowBelowIcon with a minus instead
+export const removeRowIcon = createIcon(
+  <g strokeWidth="1.5">
+    <path d="M3 5v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2 -2v-5a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2" />
+    <path d="M9 3v9" />
+    <path d="M15 3v9" />
+    <path d="M9 19h6" />
+  </g>,
+  tablerIconProps,
+);
+
 // tabler-icons: arrow-bar-to-right
 export const arrowBindingIcon = createIcon(
   <g strokeWidth="1.5">

@@ -179,6 +179,7 @@ export const actionBindText = register({
   label: "labels.bindText",
   icon: textInContainerIcon,
   trackEvent: { category: "element" },
+  cells: "within",
   predicate: (elements, appState, _, app) =>
     canBindSelectedText(app.scene.getSelectedElements(appState), app),
   perform: (elements, appState, _, app) => {

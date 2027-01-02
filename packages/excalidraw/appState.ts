@@ -139,6 +139,7 @@ export const getDefaultAppState = (
     isMidpointSnappingEnabled: true,
     showHints: true,
     splitOnPaste: false,
+    spreadsheetOnPaste: false,
     inputDevice: "auto",
     defaultSidebarDockedPreference: false,
     isLoading: false,
@@ -162,6 +163,7 @@ export const getDefaultAppState = (
     selectedElementIds: {},
     hoveredElementIds: {},
     selectedGroupIds: {},
+    selectedSpreadsheetCell: null,
     selectedElementsAreBeingDragged: false,
     selectionElement: null,
     shouldCacheIgnoreZoom: false,
@@ -291,6 +293,7 @@ const APP_STATE_STORAGE_CONF = (<
   isMidpointSnappingEnabled: { browser: true, export: false, server: false },
   showHints: { browser: true, export: false, server: false },
   splitOnPaste: { browser: true, export: false, server: false },
+  spreadsheetOnPaste: { browser: true, export: false, server: false },
   inputDevice: { browser: true, export: false, server: false },
   defaultSidebarDockedPreference: {
     browser: true,
@@ -320,6 +323,7 @@ const APP_STATE_STORAGE_CONF = (<
   selectedElementIds: { browser: true, export: false, server: false },
   hoveredElementIds: { browser: false, export: false, server: false },
   selectedGroupIds: { browser: true, export: false, server: false },
+  selectedSpreadsheetCell: { browser: false, export: false, server: false },
   selectedElementsAreBeingDragged: {
     browser: false,
     export: false,

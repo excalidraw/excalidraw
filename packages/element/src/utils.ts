@@ -48,6 +48,7 @@ import {
   isElbowArrow,
   isEllipseArcElement,
   isRectangularElement,
+  isSpreadsheetElement,
 } from "./typeChecks";
 import { getBindingGap, maxBindingDistance_simple } from "./binding";
 
@@ -55,6 +56,7 @@ import {
   getGlobalFixedPointForBindableElement,
   normalizeFixedPoint,
 } from "./binding";
+import { getSpreadsheetCellSizes } from "./spreadsheetCells";
 import { getStickyNoteCornerRadius } from "./stickyNote";
 
 import type {
@@ -677,6 +679,12 @@ export const isPathALoop = (
 };
 
 export const getCornerRadius = (x: number, element: ExcalidrawElement) => {
+  if (isSpreadsheetElement(element)) {
+    // as round as one of its cells would be, or the corners would cut off
+    // what's in these
+    x = Math.min(x, getSpreadsheetCellSizes(element).rowHeight);
+  }
+
   if (
     element.roundness?.type === ROUNDNESS.PROPORTIONAL_RADIUS ||
     element.roundness?.type === ROUNDNESS.LEGACY

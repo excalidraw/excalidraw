@@ -10,7 +10,7 @@ import { createPasteEvent } from "../clipboard";
 import { API } from "./helpers/api";
 import { mockMultipleHTMLImageElements } from "./helpers/mocks";
 import { UI } from "./helpers/ui";
-import { render, waitFor } from "./test-utils";
+import { fireEvent, render, waitFor } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
 import {
   DEER_IMAGE_DIMENSIONS,
@@ -104,6 +104,45 @@ describe("image insertion", () => {
     await API.drop(files.map((file) => ({ kind: "file", file })));
 
     await assert();
+  });
+
+  it("should offer to convert the image of cells copied from a spreadsheet app", async () => {
+    await setup();
+    const file = await API.loadFile("./fixtures/deer.png");
+    const paste = () =>
+      document.dispatchEvent(
+        createPasteEvent({
+          types: {
+            "text/html":
+              "<table><tr><td>Name</td><td>Role</td></tr><tr><td>Ada</td><td>Engineer</td></tr></table>",
+            "text/plain": "Name\tRole\r\nAda\tEngineer\r\n",
+          },
+          files: [file],
+        }),
+      );
+    const alive = () => h.elements.filter((element) => !element.isDeleted);
+
+    paste();
+    const button = await waitFor(() => {
+      const button =
+        document.querySelector<HTMLButtonElement>(".Toast__action");
+      expect(button?.textContent).toBe("Convert to a spreadsheet");
+      return button!;
+    });
+    expect(alive().map(({ type }) => type)).toEqual(["image"]);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(alive().filter(({ type }) => type === "text").length).toBe(4);
+    });
+    expect(alive().some(({ type }) => type === "image")).toBe(false);
+
+    // as a spreadsheet right away from then on
+    API.setElements([]);
+    paste();
+    await waitFor(() => {
+      expect(alive().filter(({ type }) => type === "text").length).toBe(4);
+    });
+    expect(h.elements.some(({ type }) => type === "image")).toBe(false);
   });
 
   it("should eventually initialize all pasted images", async () => {

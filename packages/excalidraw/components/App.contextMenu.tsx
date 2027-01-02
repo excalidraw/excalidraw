@@ -5,6 +5,8 @@ import {
 } from "@excalidraw/common";
 
 import {
+  actionAddSpreadsheetColumnRight,
+  actionAddSpreadsheetRowBelow,
   actionAddToLibrary,
   actionAlignBottom,
   actionAlignHorizontallyCentered,
@@ -27,6 +29,8 @@ import {
   actionGroup,
   actionLink,
   actionPasteStyles,
+  actionRemoveSpreadsheetColumn,
+  actionRemoveSpreadsheetRow,
   actionSelectAll,
   actionSendBackward,
   actionSendToBack,
@@ -138,10 +142,25 @@ export class AppContextMenu {
     }
 
     const { x, y } = viewportCoordsToSceneCoords(pointer, this.app.state);
-    const element = this.app.getElementAtPosition(x, y, {
-      preferSelected: true,
-      includeLockedElements: true,
-    });
+    // the knob of a spreadsheet's row or column has a menu of its own, which is
+    // for that one, selected as it is by any other press of the knob, or for all
+    // the selected ones, if it's one of these
+    const spreadsheetLine = this.app.spreadsheet.getLineOfKnobAt(
+      { x, y },
+      pointer.pointerType === "touch" ? "touch" : "mouse",
+    );
+    if (
+      spreadsheetLine &&
+      !this.app.spreadsheet.isLineSelected(spreadsheetLine)
+    ) {
+      this.app.spreadsheet.selectLines([spreadsheetLine]);
+    }
+    const element = spreadsheetLine
+      ? null
+      : this.app.getElementAtPosition(x, y, {
+          preferSelected: true,
+          includeLockedElements: true,
+        });
 
     const selectedElements = this.app.scene.getSelectedElements(this.app.state);
     const isHittingCommonBoundBox =
@@ -150,7 +169,16 @@ export class AppContextMenu {
         selectedElements,
       );
 
-    const type = element || isHittingCommonBoundBox ? "element" : "canvas";
+    const type = spreadsheetLine
+      ? "spreadsheetLines"
+      : // any of their cells, with something in it or not (but not what's in
+      // there without being selected, as it's locked)
+      (!element || this.app.state.selectedElementIds[element.id]) &&
+        this.app.spreadsheet.isOverSelectedLines({ x, y })
+      ? "spreadsheetCells"
+      : element || isHittingCommonBoundBox
+      ? "element"
+      : "canvas";
 
     const container = this.dependencies.getContainer()!;
     const { top: offsetTop, left: offsetLeft } =
@@ -169,9 +197,10 @@ export class AppContextMenu {
         showHyperlinkPopup: false,
       },
       () => {
-        this.app.setState({
-          contextMenu: { top, left, items: this.getItems(type) },
-        });
+        const items = this.getItems(type);
+        if (items.length) {
+          this.app.setState({ contextMenu: { top, left, items } });
+        }
       },
     );
   };
@@ -215,7 +244,38 @@ export class AppContextMenu {
     this.isLongPressInvalidated = true;
   };
 
-  private getItems = (type: "canvas" | "element"): ContextMenuItems => {
+  private getItems = (
+    type: "canvas" | "element" | "spreadsheetLines" | "spreadsheetCells",
+  ): ContextMenuItems => {
+    // contextMenu of selected spreadsheet rows or columns, and of their cells
+    // -------------------------------------------------------------------------
+
+    if (type === "spreadsheetLines" || type === "spreadsheetCells") {
+      const { canChangeSelectedLines } = this.app.spreadsheet;
+      // (there may be none: for the only row, with as many cells as there can
+      // be)
+      const items = [
+        canChangeSelectedLines("add", "row") && actionAddSpreadsheetRowBelow,
+        canChangeSelectedLines("add", "column") &&
+          actionAddSpreadsheetColumnRight,
+        canChangeSelectedLines("remove", "row") && actionRemoveSpreadsheetRow,
+        canChangeSelectedLines("remove", "column") &&
+          actionRemoveSpreadsheetColumn,
+      ].filter(Boolean);
+      if (type === "spreadsheetLines") {
+        return items;
+      }
+      const hasSelectedElements =
+        this.app.scene.getSelectedElements(this.app.state).length > 0;
+      return [
+        ...items,
+        CONTEXT_MENU_SEPARATOR,
+        ...(hasSelectedElements
+          ? this.getItems("element")
+          : [actionPaste, actionPasteStyles]),
+      ];
+    }
+
     const options: ContextMenuItems = [];
 
     options.push(actionCopyAsPng, actionCopyAsSvg);

@@ -34,7 +34,8 @@ export const actionCopy = register<ClipboardEvent | null>({
   trackEvent: { category: "element" },
   perform: async (elements, appState, event, app) => {
     const elementsToCopy = app.scene.getSelectedElements({
-      selectedElementIds: appState.selectedElementIds,
+      selectedElementIds:
+        app.spreadsheet.withSelectedCellContent(appState).selectedElementIds,
       includeBoundTextElement: true,
       includeElementsInFrames: true,
     });

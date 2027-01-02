@@ -1,6 +1,7 @@
 import { CANVAS_SEARCH_TAB, DEFAULT_SIDEBAR } from "@excalidraw/common";
 
 import {
+  getSpreadsheetOfElement,
   isArrowElement,
   isFlowchartNodeElement,
   isImageElement,
@@ -279,7 +280,13 @@ const getHints = ({
         const createFlowchart = t("hints.createFlowchart", {
           shortcut: getTaggedShortcutKey(["CtrlOrCmd", "↑↓"]),
         });
-        if (isFlowchartNodeElement(selectedElements[0])) {
+        if (
+          isFlowchartNodeElement(selectedElements[0]) &&
+          !getSpreadsheetOfElement(
+            selectedElements[0],
+            app.scene.getNonDeletedElementsMap(),
+          )
+        ) {
           if (
             isNodeInFlowchart(
               selectedElements[0],

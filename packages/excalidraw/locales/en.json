@@ -171,6 +171,14 @@
       "convertToPolygon": "Convert to polygon"
     },
     "convertToPieSlice": "Convert to pie slice",
+    "addRowBelow": "Add row below",
+    "addRowsBelow": "Add rows below",
+    "addColumnRight": "Add column to the right",
+    "addColumnsRight": "Add columns to the right",
+    "removeRow": "Remove this row",
+    "removeRows": "Remove these rows",
+    "removeColumn": "Remove this column",
+    "removeColumns": "Remove these columns",
     "elementLock": {
       "lock": "Lock",
       "unlock": "Unlock",
@@ -381,6 +389,7 @@
     "frame": "Frame",
     "magicframe": "Wireframe to code",
     "stickynote": "Sticky note",
+    "spreadsheet": "Spreadsheet",
     "embeddable": "Web Embed",
     "selection": "Selection",
     "iframe": "IFrame"
@@ -636,6 +645,10 @@
     "splitIntoTextElements": "Split into separate text elements",
     "pastedAsTextElements": "Pasted as separate text elements.",
     "pasteAsSingleText": "Paste as a single text element",
+    "pastedAsImage": "Pasted as an image.",
+    "pastedAsSpreadsheet": "Pasted as a spreadsheet.",
+    "convertToSpreadsheet": "Convert to a spreadsheet",
+    "pasteAsText": "Paste as text",
     "unableToEmbed": "Embedding this url is currently not allowed. Raise an issue on GitHub to request the url whitelisted",
     "unrecognizedLinkFormat": "The link you embedded does not match the expected format. Please try to paste the 'embed' string provided by the source site",
     "elementLinkCopied": "Link copied to clipboard"

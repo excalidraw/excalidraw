@@ -33,6 +33,7 @@ import {
   bucketFillIcon,
   mermaidLogoIcon,
   MagicIcon,
+  spreadsheetIcon,
   stickyNoteToolIcon,
 } from "./icons";
 
@@ -314,6 +315,14 @@ export const MobileToolbar = ({ app, setAppState }: MobileToolbarProps) => {
             disabled={isToolButtonDisabled(app, "embeddable")}
           >
             {t("toolBar.embeddable")}
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            onSelect={() => app.spreadsheet.insert()}
+            icon={spreadsheetIcon}
+            data-testid="toolbar-spreadsheet"
+            disabled={isToolButtonDisabled(app, "spreadsheet")}
+          >
+            {t("element.spreadsheet")}
           </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={() => app.setActiveTool({ type: "autoshape" })}

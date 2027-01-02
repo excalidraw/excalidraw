@@ -38,6 +38,9 @@ import {
   isElbowArrow,
   isEllipseArcElement,
   isFrameLikeElement,
+  getSpreadsheetCellScope,
+  isSpreadsheetElement,
+  isSpreadsheetLines,
   isImageElement,
   isLinearElement,
   isLineElement,
@@ -63,6 +66,7 @@ import {
 import type { EditorInterface } from "@excalidraw/common";
 
 import type {
+  SpreadsheetBox,
   TransformHandles,
   TransformHandleType,
 } from "@excalidraw/element";
@@ -1640,12 +1644,69 @@ const renderResetAutoResizeHandle = (
   context.restore();
 };
 
+/**
+ * The small cells next to a spreadsheet which select its rows and columns, and
+ * the buttons with a plus which add one, and with a minus which remove one
+ */
+const renderSpreadsheetKnobs = (
+  app: AppClassProperties,
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  selectionColor: string,
+) => {
+  const { zoom, selectedSpreadsheetCell: selected } = appState;
+  const selectedLines = isSpreadsheetLines(selected) ? selected : [];
+  const selectedRows = new Set(selectedLines.map((line) => line.row));
+  const selectedColumns = new Set(selectedLines.map((line) => line.col));
+  // (between one knob and the next)
+  const inset = 1 / zoom.value;
+
+  context.save();
+  context.translate(appState.scrollX, appState.scrollY);
+  context.lineWidth = 1 / zoom.value;
+  context.strokeStyle = selectionColor;
+  const renderKnob = (box: SpreadsheetBox, isSelected = false) => {
+    context.fillStyle = isSelected
+      ? selectionColor
+      : getThemedColor("#fff", appState.theme);
+    roundRect(
+      context,
+      box.x + inset,
+      box.y + inset,
+      box.width - inset * 2,
+      box.height - inset * 2,
+      3 / zoom.value,
+    );
+  };
+  for (const { row, col, box } of app.spreadsheet.getKnobs()) {
+    renderKnob(
+      box,
+      row === null ? selectedColumns.has(col) : selectedRows.has(row),
+    );
+  }
+  for (const { action, box } of app.spreadsheet.getLineButtons()) {
+    renderKnob(box);
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const arm = box.width / 4;
+    context.beginPath();
+    context.moveTo(x - arm, y);
+    context.lineTo(x + arm, y);
+    if (action === "add") {
+      context.moveTo(x, y - arm);
+      context.lineTo(x, y + arm);
+    }
+    context.stroke();
+  }
+  context.restore();
+};
+
 const _renderInteractiveScene = ({
   app,
   canvas,
   elementsMap,
   visibleElements,
-  selectedElements,
+  selectedElements: allSelectedElements,
   allElementsMap,
   scale,
   appState: unsnappedAppState,
@@ -1665,6 +1726,11 @@ const _renderInteractiveScene = ({
   // overlays sit exactly on the content
   const appState = snapScrollToDevicePixels(unsnappedAppState, scale);
   const now = frameTime(app.ownerDocument);
+
+  // a spreadsheet's rows and columns are outlined as a whole, as a cell of it
+  // is, rather than the elements in them
+  const areLinesSelected = isSpreadsheetLines(appState.selectedSpreadsheetCell);
+  const selectedElements = areLinesSelected ? [] : allSelectedElements;
 
   const [normalizedWidth, normalizedHeight] = getNormalizedCanvasDimensions(
     canvas,
@@ -1872,6 +1938,13 @@ const _renderInteractiveScene = ({
     }
   }
 
+  renderSpreadsheetKnobs(
+    app,
+    context,
+    appState,
+    renderConfig.selectionColor || getThemedColor("#000", appState.theme),
+  );
+
   // Paint selected elements
   if (
     !appState.multiElement &&
@@ -2005,13 +2078,36 @@ const _renderInteractiveScene = ({
         });
       };
 
-      for (const groupId of getSelectedGroupIds(appState)) {
-        // TODO: support multiplayer selected group IDs
-        addSelectionForGroupId(groupId);
+      if (!areLinesSelected) {
+        for (const groupId of getSelectedGroupIds(appState)) {
+          // TODO: support multiplayer selected group IDs
+          addSelectionForGroupId(groupId);
+        }
       }
 
       if (appState.editingGroupId) {
         addSelectionForGroupId(appState.editingGroupId);
+      }
+
+      // (outlined as a cell with text is, whose container takes all of it)
+      for (const {
+        x,
+        y,
+        width,
+        height,
+      } of app.spreadsheet.getSelectedBoxes()) {
+        selections.push({
+          angle: 0,
+          x1: x,
+          y1: y,
+          x2: x + width,
+          y2: y + height,
+          selectionColors: [selectionColor],
+          dashed: false,
+          cx: x + width / 2,
+          cy: y + height / 2,
+          activeEmbeddable: false,
+        });
       }
 
       selections.forEach((selection) =>
@@ -2114,14 +2210,17 @@ const _renderInteractiveScene = ({
         0 as Radians,
         appState.zoom,
         "mouse",
-        isFrameSelected
+        isFrameSelected || selectedElements.some(isSpreadsheetElement)
           ? {
               ...getOmitSidesForEditorInterface(editorInterface),
               rotation: true,
             }
           : getOmitSidesForEditorInterface(editorInterface),
       );
-      if (selectedElements.some((element) => !element.locked)) {
+      if (
+        selectedElements.some((element) => !element.locked) &&
+        getSpreadsheetCellScope(selectedElements, elementsMap) !== "across"
+      ) {
         renderTransformHandles(
           context,
           renderConfig,

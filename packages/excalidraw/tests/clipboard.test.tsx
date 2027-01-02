@@ -4,8 +4,12 @@ import { vi } from "vitest";
 import * as MermaidToExcalidrawLib from "@excalidraw/mermaid-to-excalidraw";
 
 import {
+  computeSpreadsheetLayout,
+  getBoundTextElement,
   getCommonBounds,
   getLineHeightInPx,
+  getSpreadsheetCells,
+  isSpreadsheetElement,
   setCustomTextMetricsProvider,
 } from "@excalidraw/element";
 
@@ -13,6 +17,7 @@ import {
   KEYS,
   TEXT_VIEWPORT_PADDING,
   TEXT_MAX_WRAP_WIDTH,
+  arrayToMap,
   getLineHeight,
 } from "@excalidraw/common";
 
@@ -488,6 +493,282 @@ describe("paste multiline text", () => {
       "Split into separate text elements",
     );
   });
+});
+
+describe("paste a table", () => {
+  const TSV = "Name\tRole\nAda\tEngineer\nAlan\t";
+
+  const alive = () => h.elements.filter((element) => !element.isDeleted);
+
+  const getSheet = () => {
+    const sheets = alive().filter(isSpreadsheetElement);
+    expect(sheets.length).toBe(1);
+    return sheets[0];
+  };
+
+  /** the texts in the cells of the only spreadsheet, by row */
+  const getTable = () => {
+    const sheet = getSheet();
+    const elementsMap = h.app.scene.getNonDeletedElementsMap();
+    const table = Array.from({ length: sheet.rowCount }, () =>
+      Array<string>(sheet.columnCount).fill(""),
+    );
+    for (const { id, row, col } of getSpreadsheetCells(sheet, elementsMap)) {
+      table[row][col] = getBoundTextElement(
+        elementsMap.get(id)!,
+        elementsMap,
+      )!.originalText;
+    }
+    return table;
+  };
+
+  const getToastButton = (label: string) =>
+    waitFor(() => {
+      const button = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".Toast__action"),
+      ).find((element) => element.textContent === label);
+      expect(button).not.toBe(undefined);
+      return button!;
+    });
+
+  const getToastLabels = () =>
+    Array.from(
+      document.querySelectorAll(".Toast__action"),
+      (element) => element.textContent,
+    );
+
+  const getCenter = (elements: Parameters<typeof getCommonBounds>[0]) => {
+    const [x1, y1, x2, y2] = getCommonBounds(elements);
+    return [(x1 + x2) / 2, (y1 + y2) / 2];
+  };
+
+  const expectCenter = (
+    elements: Parameters<typeof getCommonBounds>[0],
+    [x, y]: number[],
+  ) => {
+    const center = getCenter(elements);
+    expect(center[0]).toBeCloseTo(x);
+    expect(center[1]).toBeCloseTo(y);
+  };
+
+  it("should offer to convert the text to a spreadsheet, next to splitting it", async () => {
+    pasteWithCtrlCmdV(TSV);
+    const button = await getToastButton("Convert to a spreadsheet");
+    expect(getToastLabels()).toEqual([
+      "Split into separate text elements",
+      "Convert to a spreadsheet",
+    ]);
+    const pasted = API.getSelectedElement();
+    expect(pasted.type).toBe("text");
+
+    clickToastAction(button);
+    await waitFor(() => expect(getSheet()).toBeTruthy());
+    expect(getTable()).toEqual([
+      ["Name", "Role"],
+      ["Ada", "Engineer"],
+      ["Alan", ""],
+    ]);
+    // all there is, in place of the text, selected as a whole
+    const sheet = getSheet();
+    expect(alive().every((el) => el.groupIds[0] === sheet.groupIds[0])).toBe(
+      true,
+    );
+    expectCenter([sheet], getCenter([pasted]));
+    expect(h.state.selectedGroupIds).toEqual({ [sheet.groupIds[0]]: true });
+    expect(h.state.selectedElementIds[sheet.id]).toBe(true);
+    expect(h.state.toast).toBe(null);
+    expect(document.activeElement).toBe(
+      document.querySelector(".excalidraw-container"),
+    );
+    // laid out, with nothing left to do
+    const layout = computeSpreadsheetLayout(sheet, arrayToMap(h.elements));
+    expect(layout.sheet.width).toBeCloseTo(sheet.width);
+    expect(layout.sheet.height).toBeCloseTo(sheet.height);
+
+    // one step to undo
+    Keyboard.undo();
+    expect(alive().map(({ id }) => id)).toEqual([pasted.id]);
+    Keyboard.redo();
+    expect(getTable()[1]).toEqual(["Ada", "Engineer"]);
+  });
+
+  it("should offer to convert the lines it's pasted split into, too", async () => {
+    API.setAppState({ splitOnPaste: true });
+    pasteWithCtrlCmdV(TSV);
+    const button = await getToastButton("Convert to a spreadsheet");
+    expect(getToastLabels()).toEqual([
+      "Paste as a single text element",
+      "Convert to a spreadsheet",
+    ]);
+    const lines = alive();
+    expect(lines.length).toBe(3);
+
+    clickToastAction(button);
+    await waitFor(() => expect(getSheet()).toBeTruthy());
+    expectCenter([getSheet()], getCenter(lines));
+    // the other preference is left as it is, for any other text
+    expect(h.state.splitOnPaste).toBe(true);
+    expect(h.state.spreadsheetOnPaste).toBe(true);
+  });
+
+  it("should offer only that for a single row", async () => {
+    pasteWithCtrlCmdV("Ada\tEngineer");
+    await getToastButton("Convert to a spreadsheet");
+    expect(getToastLabels()).toEqual(["Convert to a spreadsheet"]);
+  });
+
+  it("should not offer it for other text", async () => {
+    pasteWithCtrlCmdV("one\ntwo");
+    await getToastAction();
+    expect(getToastLabels()).toEqual(["Split into separate text elements"]);
+  });
+
+  it("should paste as a spreadsheet once one's been converted (an app state preference), and as text again once that's been chosen", async () => {
+    pasteWithCtrlCmdV(TSV);
+    clickToastAction(await getToastButton("Convert to a spreadsheet"));
+    await waitFor(() => expect(h.state.spreadsheetOnPaste).toBe(true));
+
+    // as an editor mounted after gets it
+    unmountComponent();
+    await render(
+      <Excalidraw
+        autoFocus={true}
+        handleKeyboardGlobally={true}
+        initialData={{ appState: { spreadsheetOnPaste: true } }}
+      />,
+    );
+
+    // not for other text, nor a plain paste
+    pasteWithCtrlCmdV("one\ntwo");
+    await waitFor(() => expect(alive().length).toBe(1));
+    pasteWithCtrlCmdShiftV(TSV);
+    await waitFor(() => expect(alive().length).toBe(2));
+    expect(alive().every((element) => element.type === "text")).toBe(true);
+    API.setElements([]);
+
+    h.app.viewport.lastPosition.x = 300;
+    h.app.viewport.lastPosition.y = 250;
+    pasteWithCtrlCmdV(TSV);
+    const button = await getToastButton("Paste as text");
+    expect(getToastLabels()).toEqual(["Paste as text"]);
+    expect(getTable()[1]).toEqual(["Ada", "Engineer"]);
+    expectCenter([getSheet()], [300, 250]);
+    const sheetIds = alive().map(({ id }) => id);
+
+    // as any text is pasted, with the same offers, in its place
+    h.app.viewport.lastPosition.x = 10;
+    clickToastAction(button);
+    await getToastButton("Convert to a spreadsheet");
+    expect(getToastLabels()).toEqual([
+      "Split into separate text elements",
+      "Convert to a spreadsheet",
+    ]);
+    const [text, ...others] = alive();
+    expect(others).toEqual([]);
+    expect(text.type).toBe("text");
+    expectCenter([text], [300, 250]);
+    expect(h.state.selectedElementIds).toEqual({ [text.id]: true });
+    expect(h.state.selectedGroupIds).toEqual({});
+    expect(h.state.spreadsheetOnPaste).toBe(false);
+
+    // one step to undo
+    Keyboard.undo();
+    expect(alive().map(({ id }) => id)).toEqual(sheetIds);
+    expect(getTable()[1]).toEqual(["Ada", "Engineer"]);
+  });
+
+  it("should never paste as a spreadsheet on a phone, which shows no toast to have it as text from", async () => {
+    unmountComponent();
+    await render(
+      <Excalidraw
+        autoFocus={true}
+        handleKeyboardGlobally={true}
+        UIOptions={{ getFormFactor: () => "phone" }}
+      />,
+    );
+    fireEvent.resize(window);
+    await waitFor(() => expect(h.app.editorInterface.formFactor).toBe("phone"));
+    API.setAppState({ spreadsheetOnPaste: true });
+    pasteWithCtrlCmdV(TSV);
+    await waitFor(() => expect(alive().length).toBe(1));
+    expect(alive()[0].type).toBe("text");
+    expect(h.state.toast).toBe(null);
+  });
+
+  it("should paste as text in the cell of a spreadsheet, whatever's been chosen", async () => {
+    API.setAppState({ spreadsheetOnPaste: true });
+    act(() => h.app.spreadsheet.insert(3, 3));
+    const sheet = getSheet();
+    act(() =>
+      h.app.spreadsheet.selectCell({ sheetId: sheet.id, row: 1, col: 1 }),
+    );
+    const [x, y] = getCenter([sheet]);
+    h.app.viewport.lastPosition.x = x + h.state.scrollX;
+    h.app.viewport.lastPosition.y = y + h.state.scrollY;
+    pasteWithCtrlCmdV(TSV);
+    await waitFor(() => expect(alive().length).toBe(2));
+    expect(getSheet().boundElements).toEqual([
+      expect.objectContaining({ type: "cell", row: 1, col: 1 }),
+    ]);
+    expect(getToastLabels()).not.toContain("Convert to a spreadsheet");
+  });
+
+  it("should offer a spreadsheet next to the charts of a numeric one", async () => {
+    pasteWithCtrlCmdV("time\tvalue\n1\t10\n2\t20");
+    const button = await waitFor(() => {
+      const button = document.querySelector<HTMLButtonElement>(
+        '.ChartPreview[aria-label="Spreadsheet"]',
+      );
+      expect(button).not.toBe(null);
+      return button!;
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(h.state.openDialog).toBe(null));
+    expect(getTable()).toEqual([
+      ["time", "value"],
+      ["1", "10"],
+      ["2", "20"],
+    ]);
+    expect(h.state.selectedElementIds[getSheet().id]).toBe(true);
+    Keyboard.undo();
+    expect(alive()).toEqual([]);
+  });
+});
+
+describe("paste from the charts dialog", () => {
+  afterEach(() => {
+    setCustomTextMetricsProvider(undefined);
+  });
+
+  it.each(["Plain text", "Spreadsheet"])(
+    "should measure the text by what's in once it's picked, not when the dialog opened (%s)",
+    async (label) => {
+      const setCharWidth = (width: number) =>
+        setCustomTextMetricsProvider({
+          getLineWidth: (text) => text.length * width,
+        });
+      // the fallback font, then the text's own
+      setCharWidth(5);
+      pasteWithCtrlCmdV("time\tvalue\n1\t10\n2\t20");
+      const button = await waitFor(() => {
+        const button = document.querySelector<HTMLButtonElement>(
+          `.ChartPreview[aria-label="${label}"]`,
+        );
+        expect(button).not.toBe(null);
+        return button!;
+      });
+      setCharWidth(10);
+      fireEvent.click(button);
+      await waitFor(() => expect(h.state.openDialog).toBe(null));
+      const texts = h.elements.filter((element) => element.type === "text");
+      expect(texts.length).toBeGreaterThan(0);
+      for (const { text, width } of texts) {
+        expect(width).toBe(
+          Math.max(...text.split("\n").map((line) => line.length * 10)),
+        );
+      }
+    },
+  );
 });
 
 describe("paste text as a single element", () => {
