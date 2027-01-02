@@ -8,6 +8,8 @@ Without WebGPU, before the module is loaded and after an error, the 2D canvas dr
 
 The module is a part of the `@excalidraw/excalidraw` package, and bundlers find it by themselves: there is nothing to copy (tried with Vite 8 and Next 16, in development and production). The development server of older versions of Vite loses the file, and the 2D canvas draws there.
 
+excalidraw.com counts how it goes, for one page load in ten: the events are called `blood_renderer_` and `on`, `off` (the user turned it off), `no_webgpu`, `no_gpu` (no graphics card that WebGPU can use, or only one made of software), `load_failed`, `gpu_lost` or `error`. What the errors were is in Sentry.
+
 `window.EXCALIDRAW_BLOOD_DEBUG = true` keeps the renderer at `window.blood`, with the times of the last frame in `window.blood.stats`.
 
 ## Build

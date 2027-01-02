@@ -1,5 +1,7 @@
 import { elementWithCanvasCache } from "@excalidraw/element";
 
+import { trackEvent } from "../../analytics";
+
 import type { StaticSceneRenderConfig } from "../../scene/types";
 import type { BloodScene } from "./bloodScene";
 
@@ -12,6 +14,29 @@ const isReady = (
 /** Browsers only have it on secure pages. That there is a graphics card for it turns out later. */
 export const hasWebGPU = (ownerWindow: Window) =>
   !!(ownerWindow.navigator as Navigator & { gpu?: unknown }).gpu;
+
+/** One page load in ten tells how it went, which is enough to count with. */
+const isSampled = Math.random() < 0.1;
+const tracked = new Set<string>();
+
+const track = (
+  what:
+    | "on"
+    /** the user doesn't want it */
+    | "off"
+    | "no_webgpu"
+    /** there is WebGPU, but no graphics card for it, or only one made of software */
+    | "no_gpu"
+    | "load_failed"
+    | "gpu_lost"
+    | "error",
+) => {
+  if (isSampled && !tracked.has(what)) {
+    tracked.add(what);
+    // in the name too, for that is all that the list of events shows
+    trackEvent("blood-renderer", `blood_renderer_${what}`);
+  }
+};
 
 /**
  * `window.EXCALIDRAW_BLOOD_DEBUG` keeps the renderer at `window.blood`, and lets it use a graphics card that is slow.
@@ -35,6 +60,7 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
   if (!appState.gpuRenderingEnabled) {
     // After an error, turning it off and on again is also how to have another try.
     dropBlood(canvas);
+    track("off");
     return false;
   }
   let scene = scenes.get(canvas);
@@ -44,10 +70,11 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
   }
   if (scene === undefined) {
     // what the user prefers isn't known before the scene is there
-    if (
-      appState.isLoading ||
-      !hasWebGPU(canvas.ownerDocument.defaultView ?? window)
-    ) {
+    if (appState.isLoading) {
+      return false;
+    }
+    if (!hasWebGPU(canvas.ownerDocument.defaultView ?? window)) {
+      track("no_webgpu");
       return false;
     }
     const loading = { isLoading: true } as const;
@@ -65,10 +92,17 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
           window.EXCALIDRAW_BLOOD_DEBUG,
         ),
       )
-      .catch((error) => {
-        console.error(error);
-        return null;
-      })
+      .then(
+        (made) => {
+          track(made ? "on" : "no_gpu");
+          return made;
+        },
+        (error) => {
+          console.error(error);
+          track("load_failed");
+          return null;
+        },
+      )
       .then((made) => {
         if (scenes.get(canvas) !== loading) {
           // the editor is gone, or has started over
@@ -81,17 +115,20 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
             window.blood = made;
           }
           // The 2D canvas is good for everything this can't do.
-          const fall = (why: unknown) => {
+          const fall = (what: "gpu_lost" | "error", why: unknown) => {
             if (scenes.get(canvas) === made) {
               console.error("The Blood renderer stopped:", why);
+              track(what);
               const last = latest.get(canvas);
               giveUp(canvas, made);
               last && redraw?.(last);
             }
           };
-          made.gpu.device.lost.then((info: any) => fall(info.message));
+          made.gpu.device.lost.then((info: any) =>
+            fall("gpu_lost", info.message),
+          );
           made.gpu.device.addEventListener("uncapturederror", (event: any) =>
-            fall(event.error.message),
+            fall("error", event.error.message),
           );
           const next = latest.get(canvas);
           if (next && drawWithBlood(next)) {
@@ -109,6 +146,7 @@ export const drawWithBlood = (config: StaticSceneRenderConfig): boolean => {
     return true;
   } catch (error) {
     console.error(error);
+    track("error");
     giveUp(canvas, scene);
     return false;
   }
