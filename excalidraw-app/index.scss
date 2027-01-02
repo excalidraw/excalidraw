@@ -29,6 +29,46 @@
     }
   }
 
+  .local-save-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-inline-end: 0.5rem;
+    padding: 0.25rem 0.4rem;
+    border: 0;
+    border-radius: var(--border-radius-md);
+    background: transparent;
+    color: var(--color-text-secondary);
+    font: inherit;
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .local-save-status__dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 50%;
+    background: var(--color-green-2);
+  }
+
+  .local-save-status--saving .local-save-status__dot {
+    background: var(--color-primary);
+  }
+
+  .local-save-status--error .local-save-status__dot {
+    background: var(--color-warning);
+  }
+
+  @media (max-width: 600px) {
+    .local-save-status__text {
+      display: none;
+    }
+    .local-save-status {
+      min-width: 1.75rem;
+      justify-content: center;
+    }
+  }
+
   .dropdown-menu-container {
     .dropdown-menu-item {
       &.active-collab {
