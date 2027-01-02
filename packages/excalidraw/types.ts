@@ -386,6 +386,7 @@ export interface AppState extends ElementsState {
   // Pen handling
   penMode: boolean;
   penDetected: boolean;
+  autoEnablePenMode: boolean;
 
   exportBackground: boolean;
   exportEmbedScene: boolean;
@@ -1331,6 +1332,7 @@ export type AppClassProperties = {
   addFiles: App["addFiles"];
   addElementsFromPasteOrLibrary: App["addElementsFromPasteOrLibrary"];
   togglePenMode: App["togglePenMode"];
+  detectPen: App["detectPen"];
   toggleLock: App["toggleLock"];
   setActiveTool: App["setActiveTool"];
   setOpenDialog: App["setOpenDialog"];

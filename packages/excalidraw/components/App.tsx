@@ -3678,6 +3678,7 @@ class App extends React.Component<AppProps, AppState> {
       this.scene.replaceAllElements([]);
       this.setState((state) => ({
         ...getDefaultAppState(this.ownerWindow),
+        autoEnablePenMode: state.autoEnablePenMode,
         isLoading: opts?.resetLoadingState ? false : state.isLoading,
         theme: this.state.theme,
       }));
@@ -4948,6 +4949,12 @@ class App extends React.Component<AppProps, AppState> {
           : prevState.currentItemStrokeVariability,
       };
     });
+  };
+
+  detectPen = (pointerType: string | null) => {
+    if (pointerType === "pen" && !this.state.penDetected) {
+      this.togglePenMode(this.state.autoEnablePenMode);
+    }
   };
 
   // scroll `elements` into view only if they aren't already fully visible.
@@ -7920,17 +7927,7 @@ class App extends React.Component<AppProps, AppState> {
     }
     this.contextMenu.handlePointerDown(event);
 
-    //fires only once, if pen is detected, penMode is enabled
-    //the user can disable this by toggling the penMode button
-    if (!this.state.penDetected && event.pointerType === "pen") {
-      this.setState(() => {
-        return {
-          penMode: true,
-          penDetected: true,
-          currentItemStrokeVariability: "variable",
-        };
-      });
-    }
+    this.detectPen(event.pointerType);
 
     if (this.pan.isActive()) {
       return;
