@@ -1250,6 +1250,66 @@ describe("adding elements to frames", () => {
       expect(h.state.editingGroupId).toBeNull();
     });
 
+    it("does not rescan the scene for every group member when dropping into a frame", () => {
+      const moving = API.createElement({
+        type: "rectangle",
+        x: 200,
+        y: 20,
+        width: 50,
+        height: 50,
+        groupIds: ["edited"],
+      });
+      const remaining = API.createElement({
+        type: "rectangle",
+        x: 300,
+        groupIds: ["edited"],
+      });
+      const others = Array.from({ length: 200 }, (_, i) =>
+        API.createElement({
+          type: "rectangle",
+          x: 1000 + i * 100,
+          groupIds: i === 0 ? ["outer"] : ["inner", "outer"],
+        }),
+      );
+      // The first member loses its singleton outer group, leaving the
+      // following member alone in the subgroup.
+      const nested = API.createElement({
+        type: "rectangle",
+        x: 500,
+        groupIds: ["subgroup", "singleton"],
+      });
+      const sibling = API.createElement({
+        type: "rectangle",
+        x: 700,
+        groupIds: ["subgroup"],
+      });
+      API.setElements([moving, remaining, nested, sibling, ...others, frame]);
+      API.setSelectedElements([moving], "edited");
+
+      mouse.downAt(225, 45);
+      mouse.moveTo(50, 50);
+
+      // Count reads of an unrelated element rather than timing the drop.
+      const groupIds = others[0].groupIds;
+      let reads = 0;
+      Object.defineProperty(others[0], "groupIds", {
+        get: () => {
+          reads++;
+          return groupIds;
+        },
+      });
+      mouse.upAt(50, 50);
+
+      expect(moving.frameId).toBe(frame.id);
+      expect(moving.groupIds).toEqual([]);
+      expect(remaining.groupIds).toEqual([]);
+      expect(nested.groupIds).toEqual([]);
+      expect(sibling.groupIds).toEqual([]);
+      expect(others[0].groupIds).toEqual(["outer"]);
+      expect(others[1].groupIds).toEqual(["inner", "outer"]);
+      expect(reads).toBeLessThan(40);
+    });
+
     it("should remove a group member from its group when dragging it from outside into a frame while editing group", () => {
       const containerFrame = API.createElement({
         type: "frame",
