@@ -487,6 +487,17 @@ const MAX_EMBEDDABLE_VIEWPORT_SCALE = 4;
 /** Chrome renders a blank frame, without any error, for longer data URLs */
 const MAX_IFRAME_ELEMENT_SRC_LENGTH = 2 * 1024 * 1024;
 
+const isModalTarget = (
+  target: EventTarget | null,
+  editor?: HTMLElement | null,
+) => {
+  const element = target as Element | null;
+  const modal = element?.closest?.('[aria-modal="true"]');
+  // A host dialog can contain the editor. Only gestures inside that editor
+  // may pass through, and a nested dialog still takes precedence.
+  return !!modal && !(editor?.contains(element) && modal.contains(editor));
+};
+
 const gesture: Gesture = {
   pointers: new Map(),
   lastCenter: null,
@@ -3433,6 +3444,7 @@ class App extends React.Component<AppProps, AppState> {
     gesture.lastCenter = null;
     gesture.initialDistance = null;
     gesture.initialScale = null;
+    this.trackpadInitialScale = null;
 
     clearTimeout(tappedTwiceTimer);
     tappedTwiceTimer = 0;
@@ -5310,7 +5322,7 @@ class App extends React.Component<AppProps, AppState> {
       // it. Ctrl/Cmd shortcuts still do, e.g. to save.
       if (
         (!event[KEYS.CTRL_OR_CMD] || isArrowKey(event.key)) &&
-        (event.target as Element | null)?.closest?.('[aria-modal="true"]')
+        isModalTarget(event.target)
       ) {
         return;
       }
@@ -6102,6 +6114,10 @@ class App extends React.Component<AppProps, AppState> {
     );
   };
 
+  // Editors in the same document can disagree about whether a pinch is
+  // inside a modal. One editor must not cancel another editor's zoom.
+  private trackpadInitialScale: number | null = null;
+
   // fires only on Safari
   private onGestureStart = withBatchedUpdates((event: GestureEvent) => {
     if (!this.isNavigationEnabled()) {
@@ -6116,8 +6132,16 @@ class App extends React.Component<AppProps, AppState> {
         selectedElementIds: makeNextSelectedElementIds({}, this.state),
         activeEmbeddable: null,
       });
+      gesture.initialScale = this.state.zoom.value;
+      return;
     }
-    gesture.initialScale = this.state.zoom.value;
+
+    this.trackpadInitialScale = isModalTarget(
+      event.target,
+      this.excalidrawContainerRef.current,
+    )
+      ? null
+      : this.state.zoom.value;
   });
 
   // fires only on Safari
@@ -6140,7 +6164,13 @@ class App extends React.Component<AppProps, AppState> {
       return;
     }
 
-    const initialScale = gesture.initialScale;
+    // A pinch that moves into a dialog must not resume on the canvas.
+    if (isModalTarget(event.target, this.excalidrawContainerRef.current)) {
+      this.trackpadInitialScale = null;
+      return;
+    }
+
+    const initialScale = this.trackpadInitialScale;
     if (initialScale) {
       this.viewport.translate(
         (state) => ({
@@ -6177,6 +6207,7 @@ class App extends React.Component<AppProps, AppState> {
         ),
       });
     }
+    this.trackpadInitialScale = null;
     gesture.initialScale = null;
   });
 
