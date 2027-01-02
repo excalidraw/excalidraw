@@ -1,6 +1,7 @@
 import React from "react";
 import { vi } from "vitest";
 
+import { YOUTUBE_STATES } from "@excalidraw/common";
 import {
   IFRAME_ELEMENT_CSP,
   IFRAME_ELEMENT_PERMISSIONS_POLICY,
@@ -45,6 +46,7 @@ describe("embeddables", () => {
 
   afterEach(() => {
     restoreOriginalGetBoundingClientRect();
+    vi.restoreAllMocks();
   });
 
   it("autoplays a Google Drive video on first activation only", async () => {
@@ -94,6 +96,185 @@ describe("embeddables", () => {
     expect(h.state.activeEmbeddable).toBe(null);
     await activate();
     expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("posts YouTube messages only to the YouTube origin", async () => {
+    const { container } = await render(<Excalidraw viewModeEnabled />);
+    await waitFor(() => expect(h.state.width).toBe(200));
+
+    const element = {
+      ...API.createElement({
+        type: "embeddable",
+        x: 20,
+        y: 20,
+        width: 120,
+        height: 90,
+      }),
+      link: "https://www.youtube.com/watch?v=gkGMXY0wekg",
+    };
+    API.setElements([element]);
+
+    const iframe = await waitFor(() => {
+      const iframe = container.querySelector<HTMLIFrameElement>(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframe).not.toBe(null);
+      return iframe!;
+    });
+    const postMessage = vi
+      .spyOn(iframe.contentWindow!, "postMessage")
+      .mockImplementation(() => {});
+
+    const activate = async () => {
+      mouse.clickAt(80, 65);
+      await waitFor(() => {
+        expect(h.state.activeEmbeddable?.state).toBe("active");
+      });
+    };
+
+    await activate();
+    expect(postMessage).toHaveBeenNthCalledWith(
+      1,
+      JSON.stringify({ event: "listening", id: element.id }),
+      "https://www.youtube.com",
+    );
+    expect(postMessage).toHaveBeenNthCalledWith(
+      2,
+      JSON.stringify({ event: "command", func: "playVideo", args: "" }),
+      "https://www.youtube.com",
+    );
+
+    mouse.clickAt(5, 5);
+    expect(h.state.activeEmbeddable).toBe(null);
+
+    act(() => {
+      h.app.ownerWindow.dispatchEvent(
+        new h.app.ownerWindow.MessageEvent("message", {
+          origin: "https://www.youtube.com",
+          data: JSON.stringify({
+            event: "infoDelivery",
+            id: element.id,
+            info: { playerState: YOUTUBE_STATES.PLAYING },
+          }),
+        }),
+      );
+    });
+
+    postMessage.mockClear();
+    await activate();
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postMessage).toHaveBeenCalledWith(
+      JSON.stringify({ event: "command", func: "pauseVideo", args: "" }),
+      "https://www.youtube.com",
+    );
+  });
+
+  it("posts Vimeo messages only to the Vimeo origin", async () => {
+    const { container } = await render(<Excalidraw viewModeEnabled />);
+    await waitFor(() => expect(h.state.width).toBe(200));
+
+    const element = {
+      ...API.createElement({
+        type: "embeddable",
+        x: 20,
+        y: 20,
+        width: 120,
+        height: 90,
+      }),
+      link: "https://vimeo.com/123456789",
+    };
+    API.setElements([element]);
+
+    const iframe = await waitFor(() => {
+      const iframe = container.querySelector<HTMLIFrameElement>(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframe).not.toBe(null);
+      return iframe!;
+    });
+    const postMessage = vi
+      .spyOn(iframe.contentWindow!, "postMessage")
+      .mockImplementation(() => {});
+
+    mouse.clickAt(80, 65);
+    await waitFor(() => {
+      expect(h.state.activeEmbeddable?.state).toBe("active");
+    });
+    expect(postMessage).toHaveBeenCalledWith(
+      JSON.stringify({ method: "paused" }),
+      "https://player.vimeo.com",
+    );
+
+    postMessage.mockClear();
+    act(() => {
+      h.app.ownerWindow.dispatchEvent(
+        new h.app.ownerWindow.MessageEvent("message", {
+          origin: "https://player.vimeo.com",
+          source: iframe.contentWindow,
+          data: JSON.stringify({ method: "paused", value: true }),
+        }),
+      );
+    });
+    expect(postMessage).toHaveBeenCalledWith(
+      JSON.stringify({ method: "play", value: true }),
+      "https://player.vimeo.com",
+    );
+
+    postMessage.mockClear();
+    act(() => {
+      h.app.ownerWindow.dispatchEvent(
+        new h.app.ownerWindow.MessageEvent("message", {
+          origin: "https://player.vimeo.com",
+          source: iframe.contentWindow,
+          data: JSON.stringify({ method: "paused", value: false }),
+        }),
+      );
+    });
+    expect(postMessage).toHaveBeenCalledWith(
+      JSON.stringify({ method: "pause", value: true }),
+      "https://player.vimeo.com",
+    );
+  });
+
+  it.each([
+    "https://example.com/?q=youtube",
+    "https://example.com/player.vimeo.com",
+  ])("does not post player messages to non-player origin %s", async (link) => {
+    const { container } = await render(
+      <Excalidraw viewModeEnabled validateEmbeddable={true} />,
+    );
+    await waitFor(() => expect(h.state.width).toBe(200));
+
+    API.setElements([
+      {
+        ...API.createElement({
+          type: "embeddable",
+          x: 20,
+          y: 20,
+          width: 120,
+          height: 90,
+        }),
+        link,
+      },
+    ]);
+
+    const iframe = await waitFor(() => {
+      const iframe = container.querySelector<HTMLIFrameElement>(
+        "iframe.excalidraw__embeddable",
+      );
+      expect(iframe).not.toBe(null);
+      return iframe!;
+    });
+    const postMessage = vi
+      .spyOn(iframe.contentWindow!, "postMessage")
+      .mockImplementation(() => {});
+
+    mouse.clickAt(80, 65);
+    await waitFor(() => {
+      expect(h.state.activeEmbeddable?.state).toBe("active");
+    });
+
+    expect(postMessage).not.toHaveBeenCalled();
   });
 });
 
