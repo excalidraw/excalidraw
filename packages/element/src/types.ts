@@ -210,6 +210,8 @@ export type ExcalidrawImageElement = _ExcalidrawElementBase &
     scale: [number, number];
     /** whether an element is cropped */
     crop: ImageCrop | null;
+    /** Override automatic image inversion in dark mode. */
+    invertInDarkMode?: boolean | null;
   }>;
 
 export type InitializedExcalidrawImageElement = MarkNonNullable<

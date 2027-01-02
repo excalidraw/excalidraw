@@ -278,6 +278,16 @@ body.excalidraw-cursor-resize * {
     }
   }
 
+  .buttonList.image-dark-mode-options {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+
+    label {
+      width: auto;
+      padding-inline: 0.5rem;
+    }
+  }
+
   // an icon button rendered outside a .buttonList context (e.g. the font
   // picker trigger)
   button.standalone {

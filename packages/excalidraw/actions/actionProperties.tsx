@@ -55,6 +55,7 @@ import {
   isArrowElement,
   isBoundToContainer,
   isElbowArrow,
+  isImageElement,
   isLinearElement,
   isLineElement,
   isStickyNoteElement,
@@ -904,6 +905,76 @@ export const actionChangeFreedrawMode = register<StrokeVariability>({
               },
             ]}
             value={strokeVariability}
+            onChange={(value) => updateData(value)}
+          />
+        </div>
+      </fieldset>
+    );
+  },
+});
+
+type ImageDarkMode = "auto" | "invert" | "original";
+
+export const actionChangeImageDarkMode = register<ImageDarkMode>({
+  name: "changeImageDarkMode",
+  label: "labels.imageDarkMode",
+  trackEvent: false,
+  perform: (elements, appState, value) => {
+    const invertInDarkMode = value === "auto" ? null : value === "invert";
+
+    return {
+      elements: changeProperty(elements, appState, (el) => {
+        if (!isImageElement(el)) {
+          return el;
+        }
+
+        return newElementWith(el, {
+          invertInDarkMode,
+        });
+      }),
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    };
+  },
+  PanelComponent: ({ appState, updateData, app }) => {
+    const selectedElements = app.scene.getSelectedElements(appState);
+
+    if (selectedElements.length !== 1 || !isImageElement(selectedElements[0])) {
+      return null;
+    }
+
+    const image = selectedElements[0];
+
+    const value: ImageDarkMode =
+      image.invertInDarkMode == null
+        ? "auto"
+        : image.invertInDarkMode
+        ? "invert"
+        : "original";
+
+    return (
+      <fieldset>
+        <legend>{t("labels.imageDarkMode")}</legend>
+        <div className="buttonList image-dark-mode-options">
+          <RadioSelection<ImageDarkMode>
+            group="imageDarkMode"
+            options={[
+              {
+                value: "auto",
+                text: t("labels.imageDarkMode_auto"),
+                icon: <span>{t("labels.imageDarkMode_auto")}</span>,
+              },
+              {
+                value: "invert",
+                text: t("labels.imageDarkMode_invert"),
+                icon: <span>{t("labels.imageDarkMode_invert")}</span>,
+              },
+              {
+                value: "original",
+                text: t("labels.imageDarkMode_original"),
+                icon: <span>{t("labels.imageDarkMode_original")}</span>,
+              },
+            ]}
+            value={value}
             onChange={(value) => updateData(value)}
           />
         </div>

@@ -41,6 +41,7 @@ import { getCreatePath, getRenderEnvironment } from "./renderEnvironment";
 
 import { getElementAbsoluteCoords, getElementBounds } from "./bounds";
 import { getUncroppedImageElement } from "./cropElement";
+import { shouldInvertImageInDarkMode } from "./image";
 import { LinearElementEditor } from "./linearElementEditor";
 import {
   getContainerCoords,
@@ -332,6 +333,9 @@ const generateElementCanvas = (
     containingFrameOpacity:
       getContainingFrame(element, elementsMap)?.opacity || 100,
     imageCrop: isImageElement(element) ? element.crop : null,
+    imageInvertInDarkMode: isImageElement(element)
+      ? element.invertInDarkMode
+      : undefined,
     image: getLoadedImage(element, renderConfig),
   };
 };
@@ -567,7 +571,10 @@ const drawElementOnCanvas = (
 
           const shouldInvertImage =
             renderConfig.theme === THEME.DARK &&
-            cacheEntry?.mimeType === MIME_TYPES.svg;
+            shouldInvertImageInDarkMode(
+              element.invertInDarkMode,
+              cacheEntry?.mimeType,
+            );
 
           if (shouldInvertImage && isSafari) {
             const devicePixelRatio = renderConfig.scale || 1;
@@ -746,6 +753,9 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.zoomValue !== zoom.value &&
     !appState?.shouldCacheIgnoreZoom;
   const imageCrop = isImageElement(element) ? element.crop : null;
+  const imageInvertInDarkMode = isImageElement(element)
+    ? element.invertInDarkMode
+    : undefined;
 
   const containingFrameOpacity =
     getContainingFrame(element, elementsMap)?.opacity || 100;
@@ -757,6 +767,7 @@ const generateElementWithCanvas = (
     prevElementWithCanvas.deviceScale !== renderConfig.scale ||
     prevElementWithCanvas.environment !== renderEnvironment ||
     prevElementWithCanvas.imageCrop !== imageCrop ||
+    prevElementWithCanvas.imageInvertInDarkMode !== imageInvertInDarkMode ||
     prevElementWithCanvas.containingFrameOpacity !== containingFrameOpacity ||
     // a placeholder whose image has loaded since, whichever object it was
     // drawn for (a moved copy inherits the bitmap)

@@ -143,6 +143,7 @@ export type ActionName =
   | "copyElementLink"
   | "linkToElement"
   | "cropEditor"
+  | "changeImageDarkMode"
   | "wrapSelectionInFrame"
   | "toggleWrap"
   | "toggleShapeSwitch"
