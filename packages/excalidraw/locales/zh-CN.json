@@ -206,7 +206,13 @@
     "showHints": "工具栏提示",
     "inputDevice": "输入设备",
     "inputDeviceTrackpad": "触控板",
-    "inputDeviceMouse": "鼠标"
+    "inputDeviceMouse": "鼠标",
+    "tryExcalidrawPlus": "试用 Excalidraw+",
+    "plusFreeTrial": "14 天免费试用",
+    "addSelectionToLibrary": "将所选内容添加到素材库",
+    "arrange": "排列",
+    "convertToPieSlice": "转换为扇形",
+    "zoomToFitEnlarge": "缩放以适应所有元素（放大）"
   },
   "elementLink": {
     "title": "链接到对象",
@@ -298,7 +304,8 @@
     "removeItemsFromsLibrary": "确定要从素材库中删除 {{count}} 个项目吗？",
     "invalidEncryptionKey": "密钥必须包含22个字符。实时协作已被禁用。",
     "collabOfflineWarning": "无网络连接。\n您的改动将不会被保存！",
-    "localStorageQuotaExceeded": "超过浏览器存储配额。更改将不会被保存。"
+    "localStorageQuotaExceeded": "超过浏览器存储配额。更改将不会被保存。",
+    "collabNewerVersion": "一位协作者正在使用更新版本的 Excalidraw。重新加载页面以继续协作。"
   },
   "errors": {
     "unsupportedFileType": "不支持的文件格式。",
@@ -325,7 +332,9 @@
     },
     "asyncPasteFailedOnRead": "无法粘贴（无法读取系统剪贴板）。",
     "asyncPasteFailedOnParse": "无法粘贴。",
-    "copyToSystemClipboardFailed": "无法复制到剪贴板。"
+    "copyToSystemClipboardFailed": "无法复制到剪贴板。",
+    "saveFileError": "无法保存文件。请重试。",
+    "exportFileChanged": "由于文件有更新的更改，PNG 未能导出。"
   },
   "toolBar": {
     "selection": "选择",
@@ -420,7 +429,8 @@
   "canvasError": {
     "cannotShowPreview": "无法显示预览",
     "canvasTooBig": "画布可能过大。",
-    "canvasTooBigTip": "提示：尝试将最远的元素移动到和其它元素更近一些。"
+    "canvasTooBigTip": "提示：尝试将最远的元素移动到和其它元素更近一些。",
+    "pngTooLarge": "此 PNG 太大，无法导出。请尝试更小的选区、更低的缩放比例，或改用 SVG。"
   },
   "errorSplash": {
     "headingMain": "遇到异常。请尝试<button>重新加载页面</button>。",
@@ -541,7 +551,9 @@
       "darkMode": "深色模式",
       "embedScene": "包含画布数据",
       "scale": "缩放比例",
-      "padding": "内边距"
+      "padding": "内边距",
+      "scaleMatchesDisplay": "{{scale}}× 与此屏幕匹配",
+      "fileType": "文件类型"
     },
     "tooltip": {
       "embedScene": "画布数据将被保存到导出的 PNG/SVG 文件，以便恢复。\n将会增加导出文件的大小。"
@@ -549,12 +561,43 @@
     "title": {
       "exportToPng": "导出为 PNG",
       "exportToSvg": "导出为 SVG",
-      "copyPngToClipboard": "复制 PNG 到剪切板"
+      "copyPngToClipboard": "复制 PNG 到剪切板",
+      "copySvgToClipboard": "将 SVG 复制到剪贴板"
     },
     "button": {
       "exportToPng": "PNG",
       "exportToSvg": "SVG",
-      "copyPngToClipboard": "复制到剪贴板"
+      "copyPngToClipboard": "复制到剪贴板",
+      "download": "下载 {{type}}"
+    },
+    "pngExported": "PNG 已导出",
+    "cancelPng": "取消 PNG 导出",
+    "cancelPngSave": "取消 PNG 保存",
+    "finishingPng": "正在完成 PNG 导出",
+    "backgroundExport": "在后台运行",
+    "stopPng": {
+      "title": "停止 PNG 导出？",
+      "message": "新的 PNG 尚未完成。如果你正在替换 {{fileName}}，其旧内容已经消失。",
+      "keep": "继续导出",
+      "stop": "停止导出"
+    },
+    "savePng": "保存 PNG",
+    "largeClipboard": {
+      "title": "此图片对剪贴板来说太大了",
+      "message": "大图片会占用大量内存，并可能粘贴失败。Excalidraw 将剪贴板复制限制为 {{limit}} 百万像素。",
+      "saveHint": "复制较小的图片，或保存 PNG 以获得完整分辨率。",
+      "copy": "以 {{width}} × {{height}} 复制"
+    },
+    "largePng": {
+      "title": "导出非常大的 PNG？",
+      "overLimit": "此 PNG 超出了大小限制",
+      "message": "导出这么多像素可能需要一段时间。某些应用可能难以打开该图片。如果大小看起来异常，请检查是否有距离较远的元素。",
+      "reduce": "你也可以改为以 1× 导出此绘图。你常用的缩放比例将保持不变。",
+      "atOne": "以 1× 导出（{{width}} × {{height}}）",
+      "proceed": "仍要导出"
+    },
+    "hint": {
+      "embedScene": "稍后导入该文件即可编辑绘图"
     }
   },
   "encrypted": {
@@ -576,7 +619,11 @@
     "version": "版本",
     "versionCopy": "点击复制",
     "versionNotAvailable": "版本不可用",
-    "width": "宽度"
+    "width": "宽度",
+    "arcSweep": "扫掠角",
+    "arcStart": "起始角",
+    "arcShowInDegrees": "{{property}}（点击以度显示）",
+    "arcShowInPercent": "{{property}}（点击以百分比显示）"
   },
   "toast": {
     "addedToLibrary": "添加到素材库中",
@@ -591,7 +638,11 @@
     "pasteAsSingleElement": "使用 {{shortcut}} 粘贴为单个元素，\n或粘贴到现有的文本编辑器里",
     "unableToEmbed": "目前不允许嵌入此网址。请在 GitHub 上提 issue 请求将此网址加入白名单",
     "unrecognizedLinkFormat": "您嵌入的链接不符合格式要求。请尝试粘贴源网站提供的“嵌入 (embed)”字符串",
-    "elementLinkCopied": "链接已复制到剪贴板"
+    "elementLinkCopied": "链接已复制到剪贴板",
+    "pastedAsSingleText": "已粘贴为单个文本元素。",
+    "splitIntoTextElements": "拆分为独立的文本元素",
+    "pastedAsTextElements": "已粘贴为独立的文本元素。",
+    "pasteAsSingleText": "粘贴为单个文本元素"
   },
   "colors": {
     "transparent": "透明",
@@ -747,7 +798,17 @@
     "availableFonts": "可用字体",
     "empty": "未找到字体",
     "topPicksTip": "提示：将任意字体拖到首选字体上即可固定",
-    "resetTopPicks": "恢复默认首选字体"
+    "resetTopPicks": "恢复默认首选字体",
+    "favoriteFonts": "收藏",
+    "loadMore": "浏览更多字体",
+    "loadingMore": "加载中…",
+    "searchForMore": "使用搜索查找更多",
+    "addToFavorites": "拖动以收藏",
+    "removeFromFavorites": "取消收藏",
+    "searchResults": "搜索结果",
+    "moreResults": "还有 +{{count}} 个，继续输入以缩小范围",
+    "didYouMean": "你是不是要找…",
+    "searching": "搜索中…"
   },
   "userList": {
     "empty": "未找到用户",
