@@ -3341,7 +3341,7 @@ class App extends React.Component<AppProps, AppState> {
     });
   });
 
-  private onUnload = () => {
+  private onPageHide = () => {
     this.onBlur();
   };
 
@@ -4369,7 +4369,14 @@ class App extends React.Component<AppProps, AppState> {
         passive: false,
       }),
       addEventListener(this.ownerWindow, EVENT.RESIZE, this.onResize, false),
-      addEventListener(this.ownerWindow, EVENT.UNLOAD, this.onUnload, false),
+      // `pagehide` rather than `unload`: hosts may disallow `unload` through
+      // a permissions policy, and browsers are phasing it out (#12679)
+      addEventListener(
+        this.ownerWindow,
+        EVENT.PAGE_HIDE,
+        this.onPageHide,
+        false,
+      ),
       addEventListener(this.ownerWindow, EVENT.BLUR, this.onBlur, false),
       addEventListener(
         this.excalidrawContainerRef.current,
