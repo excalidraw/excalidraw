@@ -1900,6 +1900,14 @@ describe("Box selection mode (through the lasso tool)", () => {
 
   const selectedIds = () => Object.keys(h.state.selectedElementIds).sort();
 
+  const box = (x1: number, y1: number, x2: number, y2: number) => [
+    pointFrom<GlobalPoint>(x1, y1),
+    pointFrom<GlobalPoint>(x2, y1),
+    pointFrom<GlobalPoint>(x2, y2),
+    pointFrom<GlobalPoint>(x1, y2),
+    pointFrom<GlobalPoint>(x1, y1),
+  ];
+
   describe("lasso enclosing one element and cutting through another", () => {
     // NOTE: the lasso wraps around `enclosed`, while its right edge (x = 320) cuts
     // through `crossed` (x = 300 to 350)
@@ -2045,6 +2053,93 @@ describe("Box selection mode (through the lasso tool)", () => {
     drawLasso(LASSO);
 
     expect(selectedIds()).toEqual(["container"]);
+  });
+
+  it.each(["contain", "overlap"] as const)(
+    "tells apart elements away from the lasso line ('%s' mode)",
+    (boxSelectionMode) => {
+      const square = (id: string, x: number, y: number) =>
+        API.createElement({ type: "rectangle", id, x, y, width: 10 });
+      act(() => {
+        h.app.setState({ boxSelectionMode });
+        h.elements = [
+          square("enclosed", 50, 50),
+          square("enclosedTwice", 250, 50),
+          square("inTheGap", 250, 250),
+          square("outside", 700, 700),
+        ];
+      });
+
+      // a "C" whose upper arm is drawn twice
+      const arm = [
+        [0, 0],
+        [500, 0],
+        [500, 150],
+        [0, 150],
+      ];
+      drawLasso(
+        [...arm, ...arm, [0, 500], [500, 500], [500, 400], [150, 400]]
+          .concat([[150, 140]], [[0, 140]])
+          .map(([x, y]) => pointFrom<GlobalPoint>(x, y)),
+      );
+
+      expect(selectedIds()).toEqual(["enclosed", "enclosedTwice"]);
+    },
+  );
+
+  it("does not contain an element whose label sticks out of the lasso", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "rectangle",
+          id: "container",
+          x: 200,
+          y: 100,
+          width: 60,
+          height: 60,
+          boundElements: [{ type: "text", id: "label" }],
+        }),
+        API.createElement({
+          type: "text",
+          id: "label",
+          containerId: "container",
+          x: 205,
+          y: 105,
+          width: 100,
+          height: 20,
+        }),
+      ];
+    });
+
+    // well clear of the container, but cuts through its label
+    drawLasso(box(190, 80, 270, 180));
+    expect(selectedIds()).toEqual([]);
+
+    drawLasso(box(190, 80, 320, 180));
+    expect(selectedIds()).toEqual(["container"]);
+  });
+
+  it("does not contain an element crossed only by the closing edge", () => {
+    act(() => {
+      h.elements = [
+        API.createElement({
+          type: "rectangle",
+          id: "crossed",
+          x: 100,
+          y: 100,
+          width: 80,
+          height: 80,
+        }),
+      ];
+    });
+
+    // left open, so that it's closed by the diagonal
+    drawLasso([
+      pointFrom<GlobalPoint>(300, 0),
+      pointFrom<GlobalPoint>(0, 0),
+      pointFrom<GlobalPoint>(0, 300),
+    ]);
+    expect(selectedIds()).toEqual([]);
   });
 
   describe("lasso enclosing a single member of a group", () => {

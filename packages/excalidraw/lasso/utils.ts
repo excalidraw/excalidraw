@@ -16,6 +16,7 @@ import {
   doBoundsIntersect,
   elementOverlapsWithFrame,
   getBoundTextElement,
+  getBoundsFromPoints,
   getContainingFrame,
   getElementBounds,
   getElementVisibleBounds,
@@ -81,6 +82,9 @@ export const getLassoSelectedElementIds = (input: {
     [Infinity, Infinity, -Infinity, -Infinity],
   ) as Bounds;
   const lassoPolygon = polygonFromPoints(path);
+  const lassoSegments = path.map((point, index) =>
+    lineSegment(point, path[(index + 1) % path.length]),
+  );
   const containBounds: Bounds = [
     lassoBounds[0] - PRECISION,
     lassoBounds[1] - PRECISION,
@@ -111,6 +115,26 @@ export const getLassoSelectedElementIds = (input: {
         continue;
       }
 
+      const selectionBounds = getSelectionBounds(
+        element,
+        elementsMap,
+        elementsSegments,
+      );
+      const nearbyLassoSegments = getSegmentsNearBounds(
+        lassoSegments,
+        selectionBounds,
+      );
+
+      // When the lasso line stays clear of the element, it winds around all of
+      // its points equally, so any one of them tells whether it's enclosed
+      if (nearbyLassoSegments.length === 0) {
+        const [x, y] = selectionBounds;
+        if (polygonIncludesPointNonZero(pointFrom(x, y), lassoPolygon)) {
+          enclosedElements.add(element.id);
+        }
+        continue;
+      }
+
       const segments = getSelectionSegments(
         element,
         elementsMap,
@@ -126,13 +150,20 @@ export const getLassoSelectedElementIds = (input: {
       if (mode === "contain") {
         if (
           enclosed &&
-          !intersectionTest(path, element, elementsMap, clipBounds)
+          !intersectionTest(
+            nearbyLassoSegments,
+            element,
+            elementsMap,
+            clipBounds,
+          )
         ) {
           enclosedElements.add(element.id);
         }
       } else if (enclosed) {
         enclosedElements.add(element.id);
-      } else if (intersectionTest(path, element, elementsMap, clipBounds)) {
+      } else if (
+        intersectionTest(nearbyLassoSegments, element, elementsMap, clipBounds)
+      ) {
         intersectedElements.add(element.id);
       }
     }
@@ -184,6 +215,80 @@ const clipToBounds = (bounds: Bounds, clipBounds: Bounds | null): Bounds =>
         Math.min(bounds[3], clipBounds[3]),
       ]
     : bounds;
+
+/** The element together with its label, positioned where it's rendered. */
+const getSelectionTargets = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+): ExcalidrawElement[] => {
+  const boundTextElement = getBoundTextElement(element, elementsMap);
+
+  return boundTextElement
+    ? [
+        element,
+        {
+          ...boundTextElement,
+          ...computeBoundTextPosition(element, boundTextElement, elementsMap),
+        },
+      ]
+    : [element];
+};
+
+/**
+ * The bounds of everything the selection tests look at. That includes the
+ * outlines: they are from the start of the lasso, and an element may have been
+ * moved since (e.g. by a collaborator).
+ */
+const getSelectionBounds = (
+  element: ExcalidrawElement,
+  elementsMap: ElementsMap,
+  elementsSegments: ElementsSegmentsMap,
+): Bounds => {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const target of getSelectionTargets(element, elementsMap)) {
+    const segments = elementsSegments.get(target.id);
+    for (const bounds of [
+      getElementBounds(target, elementsMap),
+      ...(segments ? [getSegmentsBounds(segments)] : []),
+    ]) {
+      minX = Math.min(minX, bounds[0]);
+      minY = Math.min(minY, bounds[1]);
+      maxX = Math.max(maxX, bounds[2]);
+      maxY = Math.max(maxY, bounds[3]);
+    }
+  }
+
+  return [minX, minY, maxX, maxY];
+};
+
+// the outlines stay the same while lassoing, so their bounds are kept as well
+const segmentsBoundsCache = new WeakMap<LineSegment<GlobalPoint>[], Bounds>();
+
+const getSegmentsBounds = (segments: LineSegment<GlobalPoint>[]): Bounds => {
+  let bounds = segmentsBoundsCache.get(segments);
+  if (!bounds) {
+    bounds = getBoundsFromPoints(segments.flat());
+    segmentsBoundsCache.set(segments, bounds);
+  }
+  return bounds;
+};
+
+/** The segments whose own bounds overlap or touch the given bounds. */
+const getSegmentsNearBounds = (
+  segments: LineSegment<GlobalPoint>[],
+  [minX, minY, maxX, maxY]: Bounds,
+): LineSegment<GlobalPoint>[] =>
+  segments.filter(
+    ([a, b]) =>
+      Math.min(a[0], b[0]) <= maxX + PRECISION &&
+      Math.max(a[0], b[0]) >= minX - PRECISION &&
+      Math.min(a[1], b[1]) <= maxY + PRECISION &&
+      Math.max(a[1], b[1]) >= minY - PRECISION,
+  );
 
 /**
  * The segments taking part in the selection tests: the element's own outline
@@ -355,17 +460,12 @@ const isPointOnPolygon = (
   );
 
 const intersectionTest = (
-  lassoPath: GlobalPoint[],
+  lassoSegments: LineSegment<GlobalPoint>[],
   element: ExcalidrawElement,
   elementsMap: ElementsMap,
   clipBounds: Bounds | null,
 ): boolean => {
-  const lassoSegments = lassoPath
-    .slice(1)
-    .map((point: GlobalPoint, index) => lineSegment(lassoPath[index], point))
-    .concat([lineSegment(lassoPath[lassoPath.length - 1], lassoPath[0])]);
-
-  const boundTextElement = getBoundTextElement(element, elementsMap);
+  const targets = getSelectionTargets(element, elementsMap);
 
   // hits on the part of the element clipped away by its frame are invisible,
   // hence they do not count as an intersection
@@ -386,16 +486,7 @@ const intersectionTest = (
       : hits.length > 0;
   };
 
-  return lassoSegments.some(
-    (lassoSegment) =>
-      intersects(element, lassoSegment) ||
-      (!!boundTextElement &&
-        intersects(
-          {
-            ...boundTextElement,
-            ...computeBoundTextPosition(element, boundTextElement, elementsMap),
-          },
-          lassoSegment,
-        )),
+  return lassoSegments.some((lassoSegment) =>
+    targets.some((target) => intersects(target, lassoSegment)),
   );
 };
