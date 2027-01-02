@@ -1,0 +1,336 @@
+/// Ports of perfect-freehand and, for strokes of one width, of the editor's laser pointer, with the options
+/// the editor passes: the outline of a pen stroke.
+namespace xrender
+
+@derive(Copy)
+priv struct PenPoint {
+    x: f64
+    y: f64
+    pressure: f64
+    vx: f64
+    vy: f64
+    distance: f64
+    running: f64
+}
+
+priv const THINNING: f64 = 0.6
+priv const SMOOTHING: f64 = 0.5
+priv const RATE: f64 = 0.275
+priv const PI_PLUS: f64 = 3.141_692_653_589_793
+
+priv fn pen_radius(size: f64, pressure: f64) -> f64 {
+    let t = 0.5 - THINNING * (0.5 - pressure)
+    size * (t * std.f64.PI / 2.0).sin()
+}
+
+priv fn pen_points(e: Element, size: f64) -> Vec<PenPoint> {
+    let t = 0.15 + (1.0 - e.streamline) * 0.85
+    let xs: Vec<f64> = []
+    let n = e.points.len() / 2
+    for i in 0..n {
+        let pr: f64 = 0.5
+        if !e.simulate_pressure { pr = e.pressures.get_cloned(i) ?? 0.5 }
+        // Two points become a line of five.
+        if n == 2 && i == 1 {
+            // perfect-freehand leaves out how hard the pen was pressed there.
+            for k in 1..5 {
+                let u = k.to_f64() / 4.0
+                xs.push(e.points[0] + (e.points[2] - e.points[0]) * u)
+                xs.push(e.points[1] + (e.points[3] - e.points[1]) * u)
+                xs.push(0.5)
+            }
+        } else {
+            xs.push(e.points[2 * i])
+            xs.push(e.points[2 * i + 1])
+            xs.push(pr)
+        }
+    }
+    // A stroke that has only begun is a dot.
+    if n == 1 { xs.append_copy([xs[0] + 1.0, xs[1] + 1.0, xs[2]]) }
+    let out: Vec<PenPoint> = []
+    let last = PenPoint { x: xs[0], y: xs[1], pressure: if e.simulate_pressure { 0.25 } else { xs[2] }, vx: 1.0, vy: 1.0, distance: 0.0, running: 0.0 }
+    out.push(last)
+    let count = xs.len() / 3
+    let started = false
+    let running: f64 = 0.0
+    for i in 1..count {
+        let x = last.x + (xs[3 * i] - last.x) * t
+        let y = last.y + (xs[3 * i + 1] - last.y) * t
+        if i == count - 1 {
+            x = xs[3 * i]
+            y = xs[3 * i + 1]
+        }
+        if x == last.x && y == last.y { continue }
+        let d = std.f64.hypot(x - last.x, y - last.y)
+        running += d
+        if i < count - 1 && !started {
+            if running < size { continue }
+            started = true
+        }
+        last = PenPoint { x, y, pressure: xs[3 * i + 2], vx: (last.x - x) / d, vy: (last.y - y) / d, distance: d, running }
+        out.push(last)
+    }
+    if out.len() > 1 {
+        out[0].vx = out[1].vx
+        out[0].vy = out[1].vy
+    }
+    out
+}
+
+priv fn spin(mut out: Vec<f64>, x: f64, y: f64, cx: f64, cy: f64, a: f64) {
+    let s = a.sin()
+    let c = a.cos()
+    out.push((x - cx) * c - (y - cy) * s + cx)
+    out.push((x - cx) * s + (y - cy) * c + cy)
+}
+
+/// The outline of the editor's `LaserPointer`: as wide everywhere, round at sharp turns and at the ends.
+priv fn even_outline(e: Element) -> Vec<f64> {
+    let size = e.stroke_width * 1.4
+    let ps: Vec<f64> = []
+    let n = e.points.len() / 2
+    for i in 0..n {
+        let x = e.points[2 * i]
+        let y = e.points[2 * i + 1]
+        if i > 0 && x == e.points[2 * i - 2] && y == e.points[2 * i - 1] { continue }
+        let k = ps.len()
+        if k > 0 && e.streamline > 0.0 {
+            x = ps[k - 2] + (x - ps[k - 2]) * (1.0 - e.streamline)
+            y = ps[k - 1] + (y - ps[k - 1]) * (1.0 - e.streamline)
+        }
+        ps.push(x)
+        ps.push(y)
+    }
+    let n = ps.len() / 2
+    let out: Vec<f64> = []
+    let step = std.f64.PI / 16.0
+    if n < 3 {
+        if size < 0.5 || n == 0 { return out }
+        let start = if n == 1 { 0.0 } else { (ps[3] - ps[1]).atan2(ps[2] - ps[0]) + std.f64.PI / 2.0 }
+        let far = 2 * (n - 1)
+        let t = start
+        while t <= std.f64.PI + start {
+            out.push(ps[0] + t.cos() * size)
+            out.push(ps[1] + t.sin() * size)
+            t += step
+        }
+        t = std.f64.PI + start
+        while t <= std.f64.TAU + start {
+            out.push(ps[far] + t.cos() * size)
+            out.push(ps[far + 1] + t.sin() * size)
+            t += step
+        }
+        out.push(out[0])
+        out.push(out[1])
+        return out
+    }
+    let ahead: Vec<f64> = []
+    let back: Vec<f64> = []
+    let speed: f64 = 0.0
+    for i in 1..n - 1 {
+        let x = ps[2 * i]
+        let y = ps[2 * i + 1]
+        speed += (std.f64.hypot(x - ps[2 * i - 2], y - ps[2 * i - 1]) - speed) * 0.2
+        // Towards the point before and the one after.
+        let (px, py) = unit(ps[2 * i - 2] - x, ps[2 * i - 1] - y)
+        let (nx, ny) = unit(ps[2 * i + 2] - x, ps[2 * i + 3] - y)
+        // Square to the stroke on both sides, halfway between the two.
+        let (fx, fy) = if ny == py && nx == px { (px, py) } else { unit(ny - py, px - nx) }
+        let (bx, by) = if ny == py && nx == px { (nx, ny) } else { unit(py - ny, nx - px) }
+        let turn = ny.atan2(nx) - py.atan2(px)
+        turn = turn.sin().atan2(turn.cos())
+        if std.f64.abs(turn) >= 75.0 / 180.0 * std.f64.PI * (if speed > 35.0 { 0.5 } else { 1.0 }) {
+            put_at(mut ahead, x, y, fx, fy, size)
+            put_at(mut back, x, y, bx, by, size)
+            continue
+        }
+        let bend = std.f64.PI - turn
+        bend = std.f64.abs(bend.sin().atan2(bend.cos()))
+        if bend == 0.0 { continue }
+        if turn < 0.0 {
+            put_at(mut back, x, y, py, 0.0 - px, size)
+            put_at(mut back, x, y, bx, by, size)
+            fan(mut ahead, x, y, 0.0 - py * size, px * size, bend, true)
+            fan(mut back, x, y, 0.0 - py * size, px * size, bend, false)
+            put_at(mut back, x, y, bx, by, size)
+            put_at(mut back, x, y, 0.0 - ny, nx, size)
+        } else {
+            put_at(mut ahead, x, y, 0.0 - py, px, size)
+            put_at(mut ahead, x, y, fx, fy, size)
+            fan(mut back, x, y, py * size, 0.0 - px * size, 0.0 - bend, true)
+            fan(mut ahead, x, y, py * size, 0.0 - px * size, 0.0 - bend, false)
+            put_at(mut ahead, x, y, fx, fy, size)
+            put_at(mut ahead, x, y, ny, 0.0 - nx, size)
+        }
+    }
+    let (dx, dy) = unit(ps[2] - ps[0], ps[3] - ps[1])
+    let (ex, ey) = unit(ps[2 * n - 4] - ps[2 * n - 2], ps[2 * n - 3] - ps[2 * n - 1])
+    // The start's half circle from its far end, and one and a half around the other end.
+    let cap: Vec<f64> = []
+    let t: f64 = 0.0
+    while t <= std.f64.PI {
+        spin(mut cap, ps[0] + dy * size, ps[1] - dx * size, ps[0], ps[1], 0.0 - t)
+        t += step
+    }
+    cap.push(ps[0] - dy * size)
+    cap.push(ps[1] + dx * size)
+    put_backwards(mut out, cap)
+    for i in 0..ahead.len() { out.push(ahead[i]) }
+    cap.clear()
+    t = 0.0
+    while t <= std.f64.PI * 3.0 {
+        spin(mut cap, ps[2 * n - 2] + ey * size, ps[2 * n - 1] - ex * size, ps[2 * n - 2], ps[2 * n - 1], 0.0 - t)
+        t += step
+    }
+    put_backwards(mut out, cap)
+    put_backwards(mut out, back)
+    out.push(out[0])
+    out.push(out[1])
+    out
+}
+
+priv fn unit(x: f64, y: f64) -> (f64, f64) {
+    let d = std.f64.hypot(x, y)
+    if d > 0.0 { (x / d, y / d) } else { (0.0, 0.0) }
+}
+
+priv fn put_at(mut out: Vec<f64>, x: f64, y: f64, dx: f64, dy: f64, size: f64) {
+    out.push(x + dx * size)
+    out.push(y + dy * size)
+}
+
+/// (dx, dy) around (x, y), turned by `angle` in four steps, there or back again.
+priv fn fan(mut out: Vec<f64>, x: f64, y: f64, dx: f64, dy: f64, angle: f64, there: bool) {
+    for i in 0..5 {
+        spin(mut out, x + dx, y + dy, x, y, angle * (if there { i } else { 4 - i }).to_f64() / 4.0)
+    }
+}
+
+priv fn put_backwards(mut out: Vec<f64>, pts: Vec<f64>) {
+    let k = pts.len()
+    while k >= 2 {
+        out.push(pts[k - 2])
+        out.push(pts[k - 1])
+        k -= 2
+    }
+}
+
+pub fn freehand_outline(e: Element) -> Vec<f64> {
+    if e.constant_width { return even_outline(e) }
+    let size = e.stroke_width * 4.25
+    let ps = pen_points(e, size)
+    let n = ps.len()
+    let left: Vec<f64> = []
+    let right: Vec<f64> = []
+    let total = ps[n - 1].running
+    let min_gap = (size * SMOOTHING) * (size * SMOOTHING)
+    let prev = ps[0].pressure
+    for i in 0..std.num.min(n, 10) {
+        let p = ps[i].pressure
+        if e.simulate_pressure {
+            let sp = std.f64.min(1.0, ps[i].distance / size)
+            let rp = std.f64.min(1.0, 1.0 - sp)
+            p = std.f64.min(1.0, prev + (rp - prev) * (sp * RATE))
+        }
+        prev = (prev + p) / 2.0
+    }
+    let radius = pen_radius(size, ps[n - 1].pressure)
+    let first: f64 = -1.0
+    let pvx = ps[0].vx
+    let pvy = ps[0].vy
+    let lx = ps[0].x
+    let ly = ps[0].y
+    let rx = lx
+    let ry = ly
+    let sharp = false
+    for i in 0..n {
+        let p = ps[i]
+        if i < n - 1 && total - p.running < 3.0 { continue }
+        let pressure = p.pressure
+        if e.simulate_pressure {
+            let sp = std.f64.min(1.0, p.distance / size)
+            let rp = std.f64.min(1.0, 1.0 - sp)
+            pressure = std.f64.min(1.0, prev + (rp - prev) * (sp * RATE))
+        }
+        radius = pen_radius(size, pressure)
+        if first < 0.0 { first = radius }
+        radius = std.f64.max(0.01, radius)
+        let q = ps[if i < n - 1 { i + 1 } else { i }]
+        let next_dot: f64 = if i < n - 1 { p.vx * q.vx + p.vy * q.vy } else { 1.0 }
+        let turned = p.vx * pvx + p.vy * pvy < 0.0 && !sharp
+        if turned || next_dot < 0.0 {
+            let ox = pvy * radius
+            let oy = 0.0 - pvx * radius
+            let w: f64 = 0.0
+            while w <= 1.0 {
+                spin(mut left, p.x - ox, p.y - oy, p.x, p.y, PI_PLUS * w)
+                spin(mut right, p.x + ox, p.y + oy, p.x, p.y, 0.0 - PI_PLUS * w)
+                w += 1.0 / 13.0
+            }
+            lx = left[left.len() - 2]
+            ly = left[left.len() - 1]
+            rx = right[right.len() - 2]
+            ry = right[right.len() - 1]
+            if next_dot < 0.0 { sharp = true }
+            continue
+        }
+        sharp = false
+        if i == n - 1 {
+            let ox = p.vy * radius
+            let oy = 0.0 - p.vx * radius
+            left.push(p.x - ox)
+            left.push(p.y - oy)
+            right.push(p.x + ox)
+            right.push(p.y + oy)
+            continue
+        }
+        let mx = q.vx + (p.vx - q.vx) * next_dot
+        let my = q.vy + (p.vy - q.vy) * next_dot
+        let ox = my * radius
+        let oy = 0.0 - mx * radius
+        let ax = p.x - ox
+        let ay = p.y - oy
+        if i <= 1 || (lx - ax) * (lx - ax) + (ly - ay) * (ly - ay) > min_gap {
+            left.push(ax)
+            left.push(ay)
+            lx = ax
+            ly = ay
+        }
+        let bx = p.x + ox
+        let by = p.y + oy
+        if i <= 1 || (rx - bx) * (rx - bx) + (ry - by) * (ry - by) > min_gap {
+            right.push(bx)
+            right.push(by)
+            rx = bx
+            ry = by
+        }
+        prev = pressure
+        pvx = p.vx
+        pvy = p.vy
+    }
+    // End cap, then the right side backwards, then the start cap.
+    let z = ps[n - 1]
+    let nx = 0.0 - z.vy
+    let ny = z.vx
+    let ex = z.x + nx * radius
+    let ey = z.y + ny * radius
+    let s: f64 = 1.0 / 29.0
+    while s < 1.0 {
+        spin(mut left, ex, ey, z.x, z.y, PI_PLUS * 3.0 * s)
+        s += 1.0 / 29.0
+    }
+    let k = right.len()
+    while k >= 2 {
+        left.push(right[k - 2])
+        left.push(right[k - 1])
+        k -= 2
+    }
+    if right.len() >= 2 {
+        let w: f64 = 1.0 / 13.0
+        while w <= 1.0 {
+            spin(mut left, right[0], right[1], ps[0].x, ps[0].y, PI_PLUS * w)
+            w += 1.0 / 13.0
+        }
+    }
+    left
+}

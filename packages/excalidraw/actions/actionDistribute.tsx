@@ -1,14 +1,10 @@
 import { getNonDeletedElements } from "@excalidraw/element";
 
-import { isFrameLikeElement } from "@excalidraw/element";
-
 import { CODES, KEYS, arrayToMap } from "@excalidraw/common";
 
 import { updateFrameMembershipOfSelectedElements } from "@excalidraw/element";
 
 import { distributeElements } from "@excalidraw/element";
-
-import { getSelectedElementsByGroup } from "@excalidraw/element";
 
 import { CaptureUpdateAction } from "@excalidraw/history";
 
@@ -28,21 +24,13 @@ import { isSomeElementSelected } from "../scene";
 
 import { getShortcutKey } from "../shortcut";
 
+import { getAlignableGroupCount } from "./alignableGroups";
 import { register } from "./register";
 
 import type { AppClassProperties, AppState, UIAppState } from "../types";
 
 const enableActionGroup = (appState: UIAppState, app: AppClassProperties) => {
-  const selectedElements = app.scene.getSelectedElements(appState);
-  return (
-    getSelectedElementsByGroup(
-      selectedElements,
-      app.scene.getNonDeletedElementsMap(),
-      appState,
-    ).length > 2 &&
-    // TODO enable distributing frames when implemented properly
-    !selectedElements.some((el) => isFrameLikeElement(el))
-  );
+  return getAlignableGroupCount(appState, app) > 2;
 };
 
 const distributeSelectedElements = (

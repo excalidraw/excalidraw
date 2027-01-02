@@ -65,6 +65,7 @@ export type ActionName =
   | "showHints"
   | "stats"
   | "minimap"
+  | "gpuRendering"
   | "changeStrokeColor"
   | "changeBackgroundColor"
   | "changeBucketFillBackgroundColor"

@@ -1,0 +1,21 @@
+/// The editor's dark mode: every colour goes through what CSS calls
+/// `invert(93%) hue-rotate(180deg)`, with the editor's roundings.
+namespace xrender
+
+priv fn inverted(c: u32) -> f64 {
+    let v = (c & 0xFF).to_f64()
+    (v * (1.0 - 0.93) + (255.0 - v) * 0.93 + 0.5).floor() / 255.0
+}
+
+priv fn channel(v: f64) -> u32 { (std.f64.clamp(v, 0.0, 1.0) * 255.0 + 0.5).floor().to_u32() }
+
+/// A colour as dark mode shows it. Alpha stays.
+pub fn darkened(c: u32) -> u32 {
+    let r = inverted(c)
+    let g = inverted(c >> 8)
+    let b = inverted(c >> 16)
+    let nr = r * (0.213 - 0.787) + g * (0.715 + 0.715) + b * (0.072 + 0.072)
+    let ng = r * (0.213 + 0.213) + g * (0.715 - 0.285) + b * (0.072 + 0.072)
+    let nb = r * (0.213 + 0.213) + g * (0.715 + 0.715) + b * (0.072 - 0.928)
+    channel(nr) | (channel(ng) << 8) | (channel(nb) << 16) | (c & 0xFF00_0000)
+}

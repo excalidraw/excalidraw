@@ -113,6 +113,7 @@ export const actionClearCanvas = register({
         stats: appState.stats,
         colorTopPicks: appState.colorTopPicks,
         fontTopPicks: appState.fontTopPicks,
+        gpuRenderingEnabled: appState.gpuRenderingEnabled,
         activeTool:
           appState.activeTool.type === "image"
             ? {

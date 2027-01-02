@@ -13,6 +13,11 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### GPU rendering (2027-01-02) [#13212](https://github.com/excalidraw/excalidraw/pull/13212)
+
+- The static canvas is drawn with WebGPU where the browser has it, which keeps panning, zooming and dragging smooth in large scenes. Everywhere else, and after an error, it's drawn in 2D as before. The WASM module for it is a part of the package, and bundlers find it by themselves.
+- Users turn it off with "GPU rendering" in the preferences menu. It's kept in the new `appState.gpuRenderingEnabled`, `true` by default, which hosts can set with `initialData`. If your menu lists its own preferences, add `MainMenu.DefaultItems.Preferences.ToggleGpuRendering`.
+
 ### Export dialog: pick the file type first (2026-12-17)
 
 - The image export dialog has a file type switch (PNG or SVG) with one download button and one copy button. It can now copy SVG, and its layout adapts to tablets and phones.

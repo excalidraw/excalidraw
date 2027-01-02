@@ -7,6 +7,8 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
+import type { GroupMove } from "@excalidraw/element";
+
 import { t } from "../../i18n";
 import { getSelectionColor } from "../../renderer/helpers";
 import { renderInteractiveScene } from "../../renderer/interactiveScene";
@@ -36,6 +38,7 @@ type InteractiveCanvasProps = {
   selectedElements: readonly NonDeletedExcalidrawElement[];
   allElementsMap: NonDeletedSceneElementsMap;
   canvasNonce: string;
+  groupMove: GroupMove | null;
   selectionNonce: number | undefined;
   scale: number;
   appState: InteractiveCanvasAppState;
@@ -181,6 +184,7 @@ const InteractiveCanvas = (props: InteractiveCanvasProps) => {
       visibleElements: props.visibleElements,
       selectedElements: props.selectedElements,
       allElementsMap: props.allElementsMap,
+      groupMove: props.groupMove,
       scale: props.scale,
       appState: props.appState,
       renderConfig: {

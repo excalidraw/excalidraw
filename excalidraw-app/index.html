@@ -217,6 +217,14 @@
     <% if (typeof PROD != 'undefined' && PROD == true) { %>
     <!-- 100% privacy friendly analytics -->
     <script>
+      // keeps the events that come before the script below is there, which then
+      // sends them
+      window.sa_event =
+        window.sa_event ||
+        function () {
+          (window.sa_event.q = window.sa_event.q || []).push([...arguments]);
+        };
+
       // need to load this script dynamically bcs. of iframe embed tracking
       var scriptEle = document.createElement("script");
       scriptEle.setAttribute(

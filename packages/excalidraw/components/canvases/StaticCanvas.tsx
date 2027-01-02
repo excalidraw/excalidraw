@@ -7,6 +7,7 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
+import type { GroupMove } from "@excalidraw/element";
 import type { RoughCanvas } from "@excalidraw/sloppy";
 
 import { isRenderThrottlingEnabled } from "../../reactUtils";
@@ -33,6 +34,7 @@ type StaticCanvasProps = {
   allElementsMap: NonDeletedSceneElementsMap;
   visibleElements: readonly NonDeletedExcalidrawElement[];
   canvasNonce: string;
+  groupMove: GroupMove | null;
   selectionNonce: number | undefined;
   scale: number;
   appState: StaticCanvasAppState;
@@ -134,6 +136,8 @@ const StaticCanvas = (props: StaticCanvasProps) => {
       elementsMap: props.elementsMap,
       allElementsMap: props.allElementsMap,
       visibleElements: props.visibleElements,
+      canvasNonce: props.canvasNonce,
+      groupMove: props.groupMove,
       renderer: props.renderer,
       appState: props.appState,
       renderConfig: props.renderConfig,
@@ -168,6 +172,8 @@ const getRelevantAppStateProps = (appState: AppState): StaticCanvasAppState => {
     gridSize: appState.gridSize,
     gridStep: appState.gridStep,
     frameRendering: appState.frameRendering,
+    gpuRenderingEnabled: appState.gpuRenderingEnabled,
+    isLoading: appState.isLoading,
     selectedElementIds: appState.selectedElementIds,
     frameToHighlight: appState.frameToHighlight,
     editingGroupId: appState.editingGroupId,

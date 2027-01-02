@@ -2,16 +2,24 @@ import { pointFrom } from "@excalidraw/math";
 
 import {
   Scene,
+  deepCopyElement,
   dragSelectedElements,
+  getCommonBounds,
+  getCommonBoundsDuringMove,
+  isElementInViewport,
   syncInvalidIndices,
   LinearElementEditor,
 } from "@excalidraw/element";
 import { updateBoundElements } from "@excalidraw/element/binding";
 
+import type { NormalizedZoomValue } from "@excalidraw/common";
+
 import type { LocalPoint } from "@excalidraw/math";
 
 import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
+import { getDefaultAppState } from "../../appState";
+import { Renderer } from "../../scene/Renderer";
 import { API } from "../helpers/api";
 
 import type { PointerDownState } from "../../types";
@@ -82,10 +90,13 @@ describe("dragSelectedElements", () => {
   });
 
   it("passes every bound-arrow update the same moved-element array", () => {
-    const selected = [0, 1, 2].map((i) =>
-      API.createElement({ x: i * 200, y: 0 }),
-    );
-    const scene = new Scene(syncInvalidIndices(selected));
+    // bound to an arrow that stays, so that they can't just all be moved
+    const { rectangle, arrow } = createBoundArrow();
+    const selected = [
+      rectangle,
+      ...[1, 2].map((i) => API.createElement({ x: i * 200, y: 0 })),
+    ];
+    const scene = new Scene(syncInvalidIndices([...selected, arrow]));
 
     drag(scene, selected);
 
@@ -100,6 +111,160 @@ describe("dragSelectedElements", () => {
         firstOptions?.simultaneouslyUpdated,
       );
     }
+  });
+
+  describe("when only places change", () => {
+    const createScene = () => {
+      const { rectangle, arrow } = createBoundArrow();
+      const label = API.createElement({
+        type: "text",
+        id: "label",
+        containerId: "arrow",
+      });
+      const other = API.createElement({ id: "other", x: 500 });
+      const scene = new Scene(
+        syncInvalidIndices([
+          rectangle,
+          { ...arrow, boundElements: [{ id: "label", type: "text" as const }] },
+          label,
+          other,
+        ]),
+      );
+      const [rect, arr] = scene.getNonDeletedElements();
+      return {
+        scene,
+        selected: [rect, arr],
+        state: pointerDownStateFor(scene),
+      };
+    };
+
+    it("moves everything in one update, and remembers by how much", () => {
+      const { scene, selected, state } = createScene();
+      const onUpdate = vi.fn();
+      scene.onUpdate(onUpdate);
+      const versions = selected.map(({ version }) => version);
+
+      drag(scene, selected, { x: 20, y: 30 }, state);
+
+      expect(onUpdate).toHaveBeenCalledTimes(1);
+      expect(selected.map(({ x, y }) => [x, y])).toEqual([
+        [20, 30],
+        [45, 55],
+      ]);
+      expect(selected.map(({ version }) => version)).toEqual(
+        versions.map((version) => version + 1),
+      );
+      const move = scene.getGroupMove()!;
+      expect(move).toMatchObject({ x: 20, y: 30 });
+      // the arrow's label is drawn along with it
+      expect(move.ids).toEqual(new Set(["rectangle", "arrow", "label"]));
+
+      drag(scene, selected, { x: 25, y: 10 }, state);
+
+      expect(scene.getGroupMove()).toBe(move);
+      expect(move).toMatchObject({ x: 25, y: 10 });
+      expect(selected[0]).toMatchObject({ x: 25, y: 10 });
+
+      // the same place again is no change
+      onUpdate.mockClear();
+      drag(scene, selected, { x: 25, y: 10 }, state);
+      expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it("starts over once anything else changes", () => {
+      const { scene, selected, state } = createScene();
+      drag(scene, selected, { x: 20, y: 30 }, state);
+      const move = scene.getGroupMove();
+
+      scene.mutateElement(scene.getNonDeletedElement("other")!, { x: 600 });
+      expect(scene.getGroupMove()).toBe(null);
+
+      drag(scene, selected, { x: 21, y: 32 }, state);
+      expect(scene.getGroupMove()).not.toBe(move);
+      expect(scene.getGroupMove()).toMatchObject({ x: 1, y: 2 });
+      expect(selected[0]).toMatchObject({ x: 21, y: 32 });
+    });
+
+    it("starts over when an element changed without the scene knowing", () => {
+      const { scene, selected, state } = createScene();
+      drag(scene, selected, { x: 20, y: 30 }, state);
+      const move = scene.getGroupMove();
+
+      scene.mutateElement(
+        selected[0],
+        { width: 77 },
+        { informMutation: false, isDragging: false },
+      );
+      drag(scene, selected, { x: 21, y: 32 }, state);
+
+      expect(scene.getGroupMove()).not.toBe(move);
+      expect(scene.getGroupMove()).toMatchObject({ x: 1, y: 2 });
+      expect(selected[0]).toMatchObject({ x: 21, y: 32, width: 77 });
+    });
+
+    it("finds what is visible and the common bounds as if from scratch", () => {
+      const { scene, selected, state } = createScene();
+      const renderer = new Renderer(scene);
+      const viewport = {
+        zoom: { value: 1 as NormalizedZoomValue },
+        offsetLeft: 0,
+        offsetTop: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width: 300,
+        height: 300,
+      };
+      const seen = new Set<string>();
+
+      // into the viewport and out of it again
+      for (const x of [-500, -480, -100, 0, 150, 280, 320, 900]) {
+        drag(scene, selected, { x, y: 10 }, state);
+        expect(scene.getGroupMove()).not.toBe(null);
+
+        const { visibleElements, elementsMap } = renderer.getRenderableElements(
+          {
+            ...getDefaultAppState(window),
+            ...viewport,
+            selectedElements: [],
+          },
+        );
+        const elements = scene.getNonDeletedElements();
+        const visible = elements
+          .filter((element) =>
+            isElementInViewport(
+              // new objects, which nothing is cached for
+              deepCopyElement(element),
+              viewport.width,
+              viewport.height,
+              viewport,
+              elementsMap,
+            ),
+          )
+          .map(({ id }) => id);
+        expect(visibleElements.map(({ id }) => id)).toEqual(visible);
+        seen.add(visible.join());
+
+        const bounds = getCommonBoundsDuringMove(
+          elements,
+          elementsMap,
+          scene.getGroupMove(),
+        );
+        getCommonBounds(elements.map(deepCopyElement), elementsMap).forEach(
+          (value, index) => expect(bounds[index]).toBeCloseTo(value, 6),
+        );
+      }
+
+      expect(seen.size).toBeGreaterThan(2);
+    });
+
+    it("doesn't when an arrow has to follow", () => {
+      const { scene, selected, state } = createScene();
+
+      drag(scene, [selected[0]], { x: 20, y: 30 }, state);
+
+      expect(selected[0]).toMatchObject({ x: 20, y: 30 });
+      expect(scene.getGroupMove()).toBe(null);
+    });
   });
 
   it("moves grouped elements and their bound label across z-order", () => {

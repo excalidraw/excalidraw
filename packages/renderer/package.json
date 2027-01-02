@@ -1,0 +1,9 @@
+{
+  "name": "@excalidraw/renderer",
+  "version": "0.18.0",
+  "private": true,
+  "type": "module",
+  "description": "Renderers of Excalidraw scenes",
+  "license": "MIT",
+  "repository": "https://github.com/excalidraw/excalidraw"
+}

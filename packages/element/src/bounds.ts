@@ -133,7 +133,22 @@ export class ElementBounds {
     element: ExcalidrawElement,
     elementsMap: ElementsMap,
     nonRotated: boolean = false,
-  ) {
+  ): Bounds {
+    if (
+      element.angle === 0 &&
+      !isLinearElement(element) &&
+      !isFreeDrawElement(element) &&
+      !isBoundToContainer(element)
+    ) {
+      const { x, y, width, height } = element;
+      return [
+        Math.min(x, x + width),
+        Math.min(y, y + height),
+        Math.max(x, x + width),
+        Math.max(y, y + height),
+      ];
+    }
+
     const cachedBounds =
       nonRotated && element.angle !== 0
         ? ElementBounds.nonRotatedBoundsCache.get(element)
@@ -186,6 +201,9 @@ export class ElementBounds {
       elementsMap,
     );
     if (isFreeDrawElement(element)) {
+      if (!element.angle) {
+        return [x1, y1, x2, y2];
+      }
       const [minX, minY, maxX, maxY] = getBoundsFromPoints(
         element.points.map(([x, y]) =>
           pointRotateRads(
@@ -694,7 +712,26 @@ export const getCubicBezierCurveBound = (
   return [minX, minY, maxX, maxY];
 };
 
+const curveBoundsCache = new WeakMap<Op[], Bounds>();
+
 export const getMinMaxXYFromCurvePathOps = (
+  ops: Op[],
+  transformXY?: (p: GlobalPoint) => GlobalPoint,
+): Bounds => {
+  if (transformXY) {
+    return _getMinMaxXYFromCurvePathOps(ops, transformXY);
+  }
+  // a shape's ops are made anew when it changes, and don't depend on where
+  // the element is
+  let bounds = curveBoundsCache.get(ops);
+  if (!bounds) {
+    bounds = _getMinMaxXYFromCurvePathOps(ops);
+    curveBoundsCache.set(ops, bounds);
+  }
+  return bounds;
+};
+
+const _getMinMaxXYFromCurvePathOps = (
   ops: Op[],
   transformXY?: (p: GlobalPoint) => GlobalPoint,
 ): Bounds => {
@@ -766,14 +803,24 @@ export const getBoundsFromPoints = <P extends GlobalPoint | LocalPoint>(
   return [minX - padding, minY - padding, maxX + padding, maxY + padding];
 };
 
+// an element's points are replaced when they change
+const pointsBoundsCache = new WeakMap<readonly LocalPoint[], Bounds>();
+
+const offsetBounds = (
+  [x1, y1, x2, y2]: Bounds,
+  x: number,
+  y: number,
+): Bounds => [x1 + x, y1 + y, x2 + x, y2 + y];
+
 const getFreeDrawElementAbsoluteCoords = (
   element: ExcalidrawFreeDrawElement,
 ): [number, number, number, number, number, number] => {
-  const [minX, minY, maxX, maxY] = getBoundsFromPoints(element.points);
-  const x1 = minX + element.x;
-  const y1 = minY + element.y;
-  const x2 = maxX + element.x;
-  const y2 = maxY + element.y;
+  let bounds = pointsBoundsCache.get(element.points);
+  if (!bounds) {
+    bounds = getBoundsFromPoints(element.points);
+    pointsBoundsCache.set(element.points, bounds);
+  }
+  const [x1, y1, x2, y2] = offsetBounds(bounds, element.x, element.y);
   return [x1, y1, x2, y2, (x1 + x2) / 2, (y1 + y2) / 2];
 };
 
@@ -1294,8 +1341,9 @@ const getLinearElementRotatedBounds = (
       pointFrom(cx, cy),
       element.angle,
     );
-  const res = getMinMaxXYFromCurvePathOps(ops, transformXY);
-  let coords: Bounds = [res[0], res[1], res[2], res[3]];
+  let coords = element.angle
+    ? getMinMaxXYFromCurvePathOps(ops, transformXY)
+    : offsetBounds(getMinMaxXYFromCurvePathOps(ops), element.x, element.y);
   if (boundTextElement) {
     const coordsWithBoundText = LinearElementEditor.getMinMaxXYWithBoundText(
       element,

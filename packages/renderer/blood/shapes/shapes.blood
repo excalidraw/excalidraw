@@ -1,0 +1,947 @@
+/// Elements to draw sets, plus the bounds and label positions that come from them.
+namespace xrender
+
+@derive(Copy, Eq)
+pub enum Paint {
+    Stroke
+    FillNonZero
+    FillEvenOdd
+    /// The half of a stroke that lies inside its outline. Only `Shapes.special` makes these.
+    InnerStroke
+}
+
+@derive(Copy)
+pub struct DrawSet {
+    pub c0: u64
+    pub c1: u64
+    pub p0: u64
+    pub paint: Paint
+    pub color: u32
+    pub width: f64
+    /// Zero for a solid line.
+    pub dash_on: f64
+    pub dash_off: f64
+}
+
+@derive(Copy)
+pub struct Box4 {
+    pub x0: f64
+    pub y0: f64
+    pub x1: f64
+    pub y1: f64
+}
+
+pub fn Box4.empty() -> Box4 {
+    Box4 { x0: std.f64.INFINITY, y0: std.f64.INFINITY, x1: std.f64.NEG_INFINITY, y1: std.f64.NEG_INFINITY }
+}
+
+pub fn Box4.add(mut b: Box4, x: f64, y: f64) {
+    if x < b.x0 { b.x0 = x }
+    if y < b.y0 { b.y0 = y }
+    if x > b.x1 { b.x1 = x }
+    if y > b.y1 { b.y1 = y }
+}
+
+/// What one element draws: a range of `Shapes.sets`, and its unrotated box.
+@derive(Copy)
+pub struct ShapeRef {
+    pub s0: u64
+    pub s1: u64
+    pub coords: Box4
+}
+
+pub struct Shapes {
+    pub ops: Ops
+    pub sets: Vec<DrawSet>
+    pub refs: Vec<ShapeRef>
+    /// How many sets belong to nothing any more.
+    pub waste: u64 = 0
+}
+
+pub fn Shapes.add(mut s: Shapes, from: Mark, to: Mark, paint: Paint, color: u32, width: f64) {
+    s.sets.push(DrawSet { c0: from.c, c1: to.c, p0: from.p, paint, color, width, dash_on: 0.0, dash_off: 0.0 })
+}
+
+priv fn Shapes.add_outline(mut s: Shapes, e: Element, from: Mark, to: Mark) {
+    if (e.stroke >> 24) == 0 { return }
+    let w = e.stroke_width
+    let set = DrawSet { c0: from.c, c1: to.c, p0: from.p, paint: .Stroke, color: e.stroke, width: w, dash_on: 0.0, dash_off: 0.0 }
+    if e.stroke_style == 1 {
+        set.width = w + 0.5
+        set.dash_on = 8.0
+        set.dash_off = 8.0 + w
+    } else if e.stroke_style == 2 {
+        set.width = w + 0.5
+        set.dash_on = 1.5
+        set.dash_off = 6.0 + w
+    }
+    s.sets.push(set)
+}
+
+priv fn adjusted_roughness(e: Element) -> f64 {
+    let hi = std.f64.max(e.w, e.h)
+    let lo = std.f64.min(e.w, e.h)
+    let linear = e.kind is .Line | .Arrow
+    if lo >= 20.0 && hi >= 50.0 { return e.roughness }
+    if lo >= 15.0 && e.round != 0 && e.kind is .Rect | .Embed | .Line | .Diamond { return e.roughness }
+    if linear && hi >= 50.0 { return e.roughness }
+    std.f64.min(e.roughness / (if hi < 10.0 { 3.0 } else { 2.0 }), 2.5)
+}
+
+priv fn rough_options(e: Element, continuous: bool) -> Rough {
+    Rough {
+        seed: e.seed,
+        rng: e.seed,
+        roughness: adjusted_roughness(e),
+        curve_fitting: if e.kind is .Ellipse { 1.0 } else { 0.95 },
+        fill: e.fill,
+        hachure_angle: -41.0,
+        single: e.stroke_style != 0,
+        preserve: continuous || e.roughness < 2.0,
+    }
+}
+
+pub fn corner_radius(x: f64, e: Element) -> f64 {
+    if e.round == 1 || e.round == 2 { return x * 0.25 }
+    if e.round == 3 {
+        if x <= e.round_value / 0.25 { return x * 0.25 }
+        return e.round_value
+    }
+    0.0
+}
+
+/// An exact path drawn roughly, filled first when the element has a background.
+priv fn Shapes.path(mut s: Shapes, e: Element, src: Ops, bg: u32) {
+    let o = rough_options(e, true)
+    let a = s.ops.mark()
+    rough_path(mut s.ops, mut o, src)
+    let b = s.ops.mark()
+    if (bg >> 24) != 0 {
+        if e.fill is .Solid {
+            o.single = true
+            if o.roughness != 0.0 { o.roughness += 0.8 }
+            rough_path(mut s.ops, mut o, src)
+            merge_moves(mut s.ops, b)
+            let c = s.ops.mark()
+            s.add(b, c, .FillEvenOdd, bg, 0.0)
+        } else {
+            let poly = path_polygon(src, 1.0, (1.0 + o.roughness) / 2.0)
+            pattern_fill(mut s.ops, mut o, poly, e.stroke_width * 4.0)
+            let c = s.ops.mark()
+            s.add(b, c, .Stroke, bg, e.stroke_width / 2.0)
+        }
+    }
+    s.add_outline(e, a, b)
+}
+
+/// Sharp rectangles, diamonds and closed lines.
+priv fn Shapes.polygon(mut s: Shapes, e: Element, pts: Vec<f64>, bg: u32, paint: Paint) {
+    let o = rough_options(e, false)
+    let a = s.ops.mark()
+    linear_path(mut s.ops, mut o, pts, true)
+    let b = s.ops.mark()
+    if (bg >> 24) != 0 {
+        if e.fill is .Solid {
+            solid_polygon(mut s.ops, mut o, pts)
+            let c = s.ops.mark()
+            s.add(b, c, paint, bg, 0.0)
+        } else {
+            pattern_fill(mut s.ops, mut o, pts, e.stroke_width * 4.0)
+            let c = s.ops.mark()
+            s.add(b, c, .Stroke, bg, e.stroke_width / 2.0)
+        }
+    }
+    s.add_outline(e, a, b)
+}
+
+pub fn Shapes.rect(mut s: Shapes, e: Element, bg: u32) {
+    let w = e.w
+    let h = e.h
+    if e.round == 0 {
+        let pts: Vec<f64> = [0.0, 0.0, w, 0.0, w, h, 0.0, h]
+        s.polygon(e, pts, bg, .FillNonZero)
+        return
+    }
+    let r = corner_radius(std.f64.min(w, h), e)
+    let p = Ops {}
+    p.move_to(r, 0.0)
+    p.line_to(w - r, 0.0)
+    p.quad_to(w - r, 0.0, w, 0.0, w, r)
+    p.line_to(w, h - r)
+    p.quad_to(w, h - r, w, h, w - r, h)
+    p.line_to(r, h)
+    p.quad_to(r, h, 0.0, h, 0.0, h - r)
+    p.line_to(0.0, r)
+    p.quad_to(0.0, r, 0.0, 0.0, r, 0.0)
+    s.path(e, p, bg)
+}
+
+priv fn Shapes.diamond(mut s: Shapes, e: Element) {
+    let tx = (e.w / 2.0).floor() + 1.0
+    let ry = (e.h / 2.0).floor() + 1.0
+    let w = e.w
+    let h = e.h
+    if e.round == 0 {
+        let pts: Vec<f64> = [tx, 0.0, w, ry, tx, h, 0.0, ry]
+        s.polygon(e, pts, e.bg, .FillEvenOdd)
+        return
+    }
+    let v = corner_radius(std.f64.abs(tx), e)
+    let k = corner_radius(std.f64.abs(ry), e)
+    let p = Ops {}
+    p.move_to(tx + v, k)
+    p.line_to(w - v, ry - k)
+    p.cubic_to(w, ry, w, ry, w - v, ry + k)
+    p.line_to(tx + v, h - k)
+    p.cubic_to(tx, h, tx, h, tx - v, h - k)
+    p.line_to(v, ry + k)
+    p.cubic_to(0.0, ry, 0.0, ry, v, ry - k)
+    p.line_to(tx - v, k)
+    p.cubic_to(tx, 0.0, tx, 0.0, tx + v, k)
+    s.path(e, p, e.bg)
+}
+
+priv fn Shapes.ellipse(mut s: Shapes, e: Element) {
+    let o = rough_options(e, false)
+    let cx = e.w / 2.0
+    let cy = e.h / 2.0
+    let params = ellipse_params(mut o, e.w, e.h)
+    let core: Vec<f64> = []
+    let a = s.ops.mark()
+    rough_ellipse(mut s.ops, mut o, params, cx, cy, mut core)
+    let b = s.ops.mark()
+    if (e.bg >> 24) != 0 {
+        if e.fill is .Solid {
+            let unused: Vec<f64> = []
+            rough_ellipse(mut s.ops, mut o, params, cx, cy, mut unused)
+            let c = s.ops.mark()
+            s.add(b, c, .FillNonZero, e.bg, 0.0)
+        } else {
+            pattern_fill(mut s.ops, mut o, core, e.stroke_width * 4.0)
+            let c = s.ops.mark()
+            s.add(b, c, .Stroke, e.bg, e.stroke_width / 2.0)
+        }
+    }
+    s.add_outline(e, a, b)
+}
+
+priv fn is_loop(pts: [f64]) -> bool {
+    let n = pts.len()
+    n >= 6 && std.f64.hypot(pts[0] - pts[n - 2], pts[1] - pts[n - 1]) <= 8.0
+}
+
+/// Whether the step before point `i` is a sub-pixel sideways jog between two parallel runs.
+priv fn is_jog(r: Vec<f64>, i: u64) -> bool {
+    let n = r.len() / 2
+    if i < 2 || i + 2 > n { return false }
+    let abx = r[2 * i - 2] - r[2 * i - 4]
+    let aby = r[2 * i - 1] - r[2 * i - 3]
+    let bcx = r[2 * i] - r[2 * i - 2]
+    let bcy = r[2 * i + 1] - r[2 * i - 1]
+    let cdx = r[2 * i + 2] - r[2 * i]
+    let cdy = r[2 * i + 3] - r[2 * i + 1]
+    std.f64.hypot(bcx, bcy) < 1.0 && std.f64.hypot(abx, aby) >= 1.0 && std.f64.hypot(cdx, cdy) >= 1.0 && abx * cdx + aby * cdy > 0.0
+}
+
+priv fn elbow_path(full: Vec<f64>) -> Ops {
+    let route: Vec<f64> = []
+    for i in 0..full.len() / 2 {
+        if is_jog(full, i) || is_jog(full, i + 1) { continue }
+        route.push(full[2 * i])
+        route.push(full[2 * i + 1])
+    }
+    let n = route.len() / 2
+    let p = Ops {}
+    p.move_to(route[0], route[1])
+    for i in 1..std.num.max(n, 2) - 1 {
+        let px = route[2 * i - 2]
+        let py = route[2 * i - 1]
+        let x = route[2 * i]
+        let y = route[2 * i + 1]
+        let nx = route[2 * i + 2]
+        let ny = route[2 * i + 3]
+        let corner = std.f64.min(16.0, std.f64.min(std.f64.hypot(nx - x, ny - y) / 2.0, std.f64.hypot(px - x, py - y) / 2.0))
+        let ax = x
+        let ay = y
+        if horizontal(x - px, y - py) { ax += if px < x { 0.0 - corner } else { corner } } else { ay += if py < y { 0.0 - corner } else { corner } }
+        let bx = x
+        let by = y
+        if horizontal(nx - x, ny - y) { bx += if nx < x { 0.0 - corner } else { corner } } else { by += if ny < y { 0.0 - corner } else { corner } }
+        p.line_to(ax, ay)
+        p.quad_to(ax, ay, x, y, bx, by)
+    }
+    p.line_to(route[2 * n - 2], route[2 * n - 1])
+    p
+}
+
+priv fn horizontal(dx: f64, dy: f64) -> bool {
+    dx > std.f64.abs(dy) || dx <= 0.0 - std.f64.abs(dy)
+}
+
+priv fn Shapes.linear(mut s: Shapes, e: Element) {
+    let filled = !(e.kind is .Arrow) && is_loop(e.points)
+    let bg: u32 = if filled { e.bg } else { TRANSPARENT }
+    if e.kind is .Arrow && e.elbow {
+        s.path(e, elbow_path(e.points), TRANSPARENT)
+        return
+    }
+    if e.round == 0 {
+        if (bg >> 24) != 0 {
+            s.polygon(e, e.points, bg, .FillEvenOdd)
+        } else {
+            let o = rough_options(e, false)
+            let a = s.ops.mark()
+            linear_path(mut s.ops, mut o, e.points, false)
+            let b = s.ops.mark()
+            s.add_outline(e, a, b)
+        }
+        return
+    }
+    let o = rough_options(e, false)
+    let a = s.ops.mark()
+    rough_curve(mut s.ops, mut o, e.points)
+    let b = s.ops.mark()
+    if (bg >> 24) != 0 {
+        if e.fill is .Solid {
+            o.single = true
+            if o.roughness != 0.0 { o.roughness += 0.8 }
+            rough_curve(mut s.ops, mut o, e.points)
+            merge_moves(mut s.ops, b)
+            let c = s.ops.mark()
+            s.add(b, c, .FillEvenOdd, bg, 0.0)
+        } else {
+            let poly = path_polygon(exact_curve(e.points), 10.0, (1.0 + o.roughness) / 2.0)
+            pattern_fill(mut s.ops, mut o, poly, e.stroke_width * 4.0)
+            let c = s.ops.mark()
+            s.add(b, c, .Stroke, bg, e.stroke_width / 2.0)
+        }
+    }
+    s.add_outline(e, a, b)
+}
+
+// ---- arrowheads ----------------------------------------------------------------------------
+
+priv fn head_size(h: Head) -> f64 {
+    match h {
+        .Arrow => 25.0
+        .Diamond | .DiamondOutline => 12.0
+        .One => 20.0
+        _ => 15.0
+    }
+}
+
+priv fn head_angle(h: Head, size: f64) -> f64 {
+    match h {
+        .Bar => 90.0
+        .Arrow => 20.0 + 10.0 * std.f64.max(0.0, std.f64.min(1.0, (25.0 - size) / 15.0))
+        _ => 25.0
+    }
+}
+
+priv fn sides_clear(length: f64, turn: f64, angle: f64, clearance: f64) -> f64 {
+    let a = angle * std.f64.PI / 180.0
+    if turn <= a { return std.f64.INFINITY }
+    (length * turn.sin() - clearance) / (turn - a).sin()
+}
+
+/// Where the parts of a "how many" head stand, in their own sizes from the tip, forwards.
+priv const ONE_OR_MANY_BAR: f64 = -0.25
+priv const INNER_BAR: f64 = -0.5
+priv const ZERO: f64 = 1.5
+/// A zero is a smaller circle than the head that is one.
+priv const ZERO_SIZE: f64 = 0.8
+
+/// How much of its size a "how many" head gets when its last segment is `length` long.
+priv fn marker_fit(h: Head, length: f64, turn: f64, stroke: f64) -> f64 {
+    let a = 25.0 * std.f64.PI / 180.0
+    let slope = a.cos() + a.sin() * (turn / 2.0).tan()
+    let many = length / head_size(.Many)
+    let zero = (length - (stroke - 2.0) * ZERO_SIZE / 2.0 - stroke) / (head_size(.CircleOutline) * (ZERO + ZERO_SIZE / 2.0))
+    let most = match h {
+        .One | .ExactlyOne => length / (head_size(.One) * slope)
+        .Many => many
+        .OneOrMany => std.f64.min(many, length / (head_size(.One) * (ONE_OR_MANY_BAR + slope)))
+        .ZeroOrOne => std.f64.min(zero, length / (head_size(.One) * (INNER_BAR + slope)))
+        _ => std.f64.min(many, zero)
+    }
+    std.f64.min(1.0, most)
+}
+
+/// `h` is the arrow's head, `part` the piece of it to size.
+priv fn size_beyond_last_segment(e: Element, h: Head, part: Head, at_end: bool) -> f64 {
+    let n = e.points.len() / 2
+    if n < 3 { return 0.0 }
+    let t = if at_end { n - 1 } else { 0 }
+    let c = if at_end { n - 2 } else { 1 }
+    let q = if at_end { n - 3 } else { 2 }
+    let ax = e.points[2 * t] - e.points[2 * c]
+    let ay = e.points[2 * t + 1] - e.points[2 * c + 1]
+    let bx = e.points[2 * c] - e.points[2 * q]
+    let by = e.points[2 * c + 1] - e.points[2 * q + 1]
+    let length = std.f64.hypot(ax, ay)
+    let prev = std.f64.hypot(bx, by)
+    if length == 0.0 || prev == 0.0 { return 0.0 }
+    if e.elbow {
+        let rounding = std.f64.min(16.0, std.f64.min(length / 2.0, prev / 2.0)) / 2.0
+        length -= rounding
+        prev -= rounding
+    }
+    let turn = std.f64.max(-1.0, std.f64.min(1.0, (ax * bx + ay * by) / (length * prev))).acos()
+    let most = (length + prev) / 2.0
+    if h is .One | .Many | .OneOrMany | .ExactlyOne | .ZeroOrOne | .ZeroOrMany {
+        return if e.round != 0 && !e.elbow { 0.0 } else { head_size(part) * marker_fit(h, length, turn, e.stroke_width) }
+    }
+    if h is .Circle | .CircleOutline { return most }
+    if e.round != 0 && !e.elbow { return 0.0 }
+    match h {
+        .Bar => std.f64.min(most, length / (turn / 2.0).tan())
+        .Diamond | .DiamondOutline => length / 2.0
+        .Triangle | .TriangleOutline => std.f64.min(most, sides_clear(length, turn, 25.0, 0.0))
+        .Arrow => {
+            let legible: f64 = 12.5
+            let a = sides_clear(length, turn, head_angle(h, legible), e.stroke_width)
+            let b = sides_clear(length, turn, head_angle(h, 0.0), e.stroke_width)
+            std.f64.min(std.f64.min(legible, most), std.f64.min(a, b))
+        }
+        _ => 0.0
+    }
+}
+
+priv fn rotate(x: f64, y: f64, cx: f64, cy: f64, a: f64) -> (f64, f64) {
+    let c = a.cos()
+    let s = a.sin()
+    ((x - cx) * c - (y - cy) * s + cx, (x - cx) * s + (y - cy) * c + cy)
+}
+
+/// `from`/`to` bound the arrow's own stroke in `ops`.
+priv fn Shapes.arrowhead(mut s: Shapes, e: Element, h: Head, at_end: bool, from: Mark, to: Mark, background: u32) {
+    if h is .Nothing || to.c < from.c + 2 { return }
+    // The cubic the head sits on, and the point before it.
+    let k = if at_end { to.p - 6 } else { from.p + 2 }
+    if s.ops.cmd[if at_end { to.c - 1 } else { from.c + 1 }] != CUBIC { return }
+    let p0x = s.ops.pts[k - 2]
+    let p0y = s.ops.pts[k - 1]
+    let p1x = s.ops.pts[k]
+    let p1y = s.ops.pts[k + 1]
+    let p2x = s.ops.pts[k + 2]
+    let p2y = s.ops.pts[k + 3]
+    let p3x = s.ops.pts[k + 4]
+    let p3y = s.ops.pts[k + 5]
+    let x1 = 0.343 * p3x + 0.441 * p2x + 0.189 * p1x + 0.027 * p0x
+    let y1 = 0.343 * p3y + 0.441 * p2y + 0.189 * p1y + 0.027 * p0y
+    let tx = if at_end { p3x } else { p0x }
+    let ty = if at_end { p3y } else { p0y }
+    let d = std.f64.hypot(tx - x1, ty - y1)
+    if d == 0.0 { return }
+    let nx = (tx - x1) / d
+    let ny = (ty - y1) / d
+    let tip = Tip { x: tx, y: ty, nx, ny }
+    let o = rough_options(e, false)
+    match h {
+        .One => s.head_bar(e, o, tip.part(e, h, .One, at_end, 0.0))
+        .Many => s.crows_foot(e, o, tip.part(e, h, .Many, at_end, 0.0))
+        .OneOrMany => {
+            s.crows_foot(e, o, tip.part(e, h, .Many, at_end, 0.0))
+            s.head_bar(e, o, tip.part(e, h, .One, at_end, ONE_OR_MANY_BAR))
+        }
+        .ExactlyOne => {
+            s.head_bar(e, o, tip.part(e, h, .One, at_end, INNER_BAR))
+            s.head_bar(e, o, tip.part(e, h, .One, at_end, 0.0))
+        }
+        .ZeroOrOne => {
+            s.head_circle(e, o, tip.part(e, h, .CircleOutline, at_end, ZERO), ZERO_SIZE, true, background)
+            s.head_bar(e, o, tip.part(e, h, .One, at_end, INNER_BAR))
+        }
+        .ZeroOrMany => {
+            s.crows_foot(e, o, tip.part(e, h, .Many, at_end, 0.0))
+            s.head_circle(e, o, tip.part(e, h, .CircleOutline, at_end, ZERO), ZERO_SIZE, true, background)
+        }
+        .Circle | .CircleOutline => s.head_circle(e, o, tip.part(e, h, h, at_end, 0.0), 1.0, h is .CircleOutline, background)
+        _ => s.plain_head(e, h, at_end, o, tip.part(e, h, h, at_end, 0.0), background)
+    }
+}
+
+/// The end of an arrow and the way it points.
+@derive(Copy)
+priv struct Tip {
+    x: f64
+    y: f64
+    nx: f64
+    ny: f64
+}
+
+/// Where a piece of a head goes: its front, its back and the distance between them.
+@derive(Copy)
+priv struct HeadPart {
+    x: f64
+    y: f64
+    back_x: f64
+    back_y: f64
+    size: f64
+}
+
+/// `offset` moves the piece back, in its own sizes.
+priv fn Tip.part(t: Tip, e: Element, h: Head, part: Head, at_end: bool, offset: f64) -> HeadPart {
+    let size = head_size(part)
+    let n = e.points.len() / 2
+    let i0 = if at_end { n - 1 } else { 0 }
+    let i1 = if at_end { n - 2 } else { 1 }
+    let length = std.f64.hypot(e.points[2 * i0] - e.points[2 * i1], e.points[2 * i0 + 1] - e.points[2 * i1 + 1])
+    let m = std.f64.min(size, length * (if part is .Diamond | .DiamondOutline { 0.25 } else { 0.5 }))
+    if m < size { m = std.f64.min(size, std.f64.max(m, size_beyond_last_segment(e, h, part, at_end))) }
+    let x = t.x - t.nx * m * offset
+    let y = t.y - t.ny * m * offset
+    HeadPart { x, y, back_x: x - t.nx * m, back_y: y - t.ny * m, size: m }
+}
+
+priv fn Shapes.head_circle(mut s: Shapes, e: Element, o: Rough, p: HeadPart, scale: f64, outline: bool, background: u32) {
+    let o = o
+    let dia = (p.size + e.stroke_width - 2.0) * scale
+    o.roughness = std.f64.min(0.5, o.roughness)
+    o.single = true
+    let a = s.ops.mark()
+    let params = ellipse_params(mut o, dia, dia)
+    let unused: Vec<f64> = []
+    rough_ellipse(mut s.ops, mut o, params, p.x, p.y, mut unused)
+    s.closed_head(e, outline, a, background)
+}
+
+/// A line of a head. Each is a drawing of its own: all start from the element's seed.
+priv fn Shapes.head_stroke(mut s: Shapes, e: Element, o: Rough, from: (f64, f64), to: (f64, f64)) {
+    let o = o
+    o.roughness = std.f64.min(1.0, o.roughness)
+    let a = s.ops.mark()
+    double_line(mut s.ops, mut o, from.0, from.1, to.0, to.1, false)
+    s.head_line(e, a, s.ops.mark())
+}
+
+/// A line across the arrow.
+priv fn Shapes.head_bar(mut s: Shapes, e: Element, o: Rough, p: HeadPart) {
+    let angle = 25.0 * std.f64.PI / 180.0
+    s.head_stroke(e, o, rotate(p.back_x, p.back_y, p.x, p.y, 0.0 - angle), rotate(p.back_x, p.back_y, p.x, p.y, angle))
+}
+
+/// Two lines that part towards the tip.
+priv fn Shapes.crows_foot(mut s: Shapes, e: Element, o: Rough, p: HeadPart) {
+    let angle = 25.0 * std.f64.PI / 180.0
+    s.head_stroke(e, o, rotate(p.x, p.y, p.back_x, p.back_y, 0.0 - angle), (p.back_x, p.back_y))
+    s.head_stroke(e, o, rotate(p.x, p.y, p.back_x, p.back_y, angle), (p.back_x, p.back_y))
+}
+
+/// The heads that are one piece with a point.
+priv fn Shapes.plain_head(mut s: Shapes, e: Element, h: Head, at_end: bool, o: Rough, p: HeadPart, background: u32) {
+    let angle = head_angle(h, p.size) * std.f64.PI / 180.0
+    let (x3, y3) = rotate(p.back_x, p.back_y, p.x, p.y, 0.0 - angle)
+    let (x4, y4) = rotate(p.back_x, p.back_y, p.x, p.y, angle)
+    let pts: Vec<f64> = [p.x, p.y, x3, y3, x4, y4]
+    if h is .Diamond | .DiamondOutline {
+        let k = if at_end { e.points.len() - 4 } else { 2 }
+        let dir = (p.y - e.points[k + 1]).atan2(p.x - e.points[k])
+        pts = [p.x, p.y, x3, y3, p.x - 2.0 * p.size * dir.cos(), p.y - 2.0 * p.size * dir.sin(), x4, y4]
+    } else if !(h is .Triangle | .TriangleOutline) {
+        s.head_stroke(e, o, (x3, y3), (p.x, p.y))
+        s.head_stroke(e, o, (x4, y4), (p.x, p.y))
+        return
+    }
+    let o = o
+    o.roughness = std.f64.min(1.0, o.roughness)
+    o.single = true
+    o.preserve = true
+    let a = s.ops.mark()
+    linear_path(mut s.ops, mut o, pts, true)
+    s.closed_head(e, h is .TriangleOutline | .DiamondOutline, a, background)
+}
+
+priv fn Shapes.head_line(mut s: Shapes, e: Element, from: Mark, to: Mark) {
+    if (e.stroke >> 24) == 0 { return }
+    let set = DrawSet { c0: from.c, c1: to.c, p0: from.p, paint: .Stroke, color: e.stroke, width: e.stroke_width, dash_on: 0.0, dash_off: 0.0 }
+    if e.stroke_style != 0 { set.width = e.stroke_width + 0.5 }
+    if e.stroke_style == 2 {
+        set.dash_on = 1.5
+        set.dash_off = 6.0 + e.stroke_width - 2.0
+    }
+    s.sets.push(set)
+}
+
+priv fn Shapes.closed_head(mut s: Shapes, e: Element, outline: bool, from: Mark, background: u32) {
+    if (e.stroke >> 24) == 0 { return }
+    let b = s.ops.mark()
+    // The fill is the outline with its later moves turned into lines.
+    let p = from.p
+    for i in from.c..b.c {
+        let cmd = s.ops.cmd[i]
+        let n: u64 = if cmd == CUBIC { 6 } else { 2 }
+        s.ops.cmd.push(if cmd == MOVE && i > from.c { LINE } else { cmd })
+        for j in 0..n {
+            let v = s.ops.pts[p + j]
+            s.ops.pts.push(v)
+        }
+        p += n
+    }
+    let c = s.ops.mark()
+    s.add(b, c, .FillEvenOdd, if outline { background } else { e.stroke }, 0.0)
+    s.add(from, b, .Stroke, e.stroke, if e.stroke_style != 0 { e.stroke_width + 0.5 } else { e.stroke_width })
+}
+
+// ---- freehand ------------------------------------------------------------------------------
+
+/// Outline points as a closed path through the midpoints, cut to 2 decimals like the editor's.
+priv fn smooth_outline(mut out: Ops, pts: Vec<f64>) {
+    let n = pts.len() / 2
+    if n < 2 { return }
+    let px = cut(pts[0])
+    let py = cut(pts[1])
+    out.move_to(px, py)
+    for i in 0..n {
+        let j = if i + 1 == n { 0 } else { i + 1 }
+        let mx = cut((pts[2 * i] + pts[2 * j]) / 2.0)
+        let my = cut((pts[2 * i + 1] + pts[2 * j + 1]) / 2.0)
+        out.quad_to(px, py, cut(pts[2 * i]), cut(pts[2 * i + 1]), mx, my)
+        px = mx
+        py = my
+    }
+}
+
+priv fn cut(v: f64) -> f64 { (v * 100.0).trunc() / 100.0 }
+
+priv fn Shapes.freedraw(mut s: Shapes, e: Element) {
+    if is_loop(e.points) && (e.bg >> 24) != 0 {
+        let pts: Vec<f64> = []
+        simplify(e.points, 0, e.points.len() / 2, 0.75, mut pts)
+        if pts.len() >= 6 {
+            let o = rough_options(e, false)
+            // The outline is drawn first in the editor, and spends the same random numbers.
+            let a = s.ops.mark()
+            rough_curve(mut s.ops, mut o, pts)
+            s.ops.cmd.truncate(a.c)
+            s.ops.pts.truncate(a.p)
+            if e.fill is .Solid {
+                o.single = true
+                if o.roughness != 0.0 { o.roughness += 0.8 }
+                rough_curve(mut s.ops, mut o, pts)
+                merge_moves(mut s.ops, a)
+                let b = s.ops.mark()
+                s.add(a, b, .FillEvenOdd, e.bg, 0.0)
+            } else {
+                let poly = path_polygon(exact_curve(pts), 10.0, (1.0 + o.roughness) / 2.0)
+                pattern_fill(mut s.ops, mut o, poly, e.stroke_width * 4.0)
+                let b = s.ops.mark()
+                s.add(a, b, .Stroke, e.bg, e.stroke_width / 2.0)
+            }
+        }
+    }
+    let a = s.ops.mark()
+    smooth_outline(mut s.ops, freehand_outline(e))
+    let b = s.ops.mark()
+    s.add(a, b, .FillNonZero, e.stroke, 0.0)
+}
+
+// ---- bounds --------------------------------------------------------------------------------
+
+priv fn cubic_axis(mut b: Box4, p0: f64, p1: f64, p2: f64, p3: f64, x_axis: bool) {
+    let i = p1 - p0
+    let j = p2 - p1
+    let k = p3 - p2
+    let a = 3.0 * i - 6.0 * j + 3.0 * k
+    let bb = 6.0 * j - 6.0 * i
+    let c = 3.0 * i
+    let disc = bb * bb - 4.0 * a * c
+    if disc < 0.0 { return }
+    let r = disc.sqrt()
+    let t1 = if a == 0.0 { 0.0 - c / bb } else { (r - bb) / (2.0 * a) }
+    let t2 = if a == 0.0 { t1 } else { (0.0 - bb - r) / (2.0 * a) }
+    let ts: [f64; 2] = [t1, t2]
+    for n in 0..2 {
+        let t = ts[n]
+        if t >= 0.0 && t <= 1.0 {
+            let u = 1.0 - t
+            let v = u * u * u * p0 + 3.0 * u * u * t * p1 + 3.0 * u * t * t * p2 + t * t * t * p3
+            if x_axis {
+                b.x0 = std.f64.min(b.x0, v)
+                b.x1 = std.f64.max(b.x1, v)
+            } else {
+                b.y0 = std.f64.min(b.y0, v)
+                b.y1 = std.f64.max(b.y1, v)
+            }
+        }
+    }
+}
+
+/// Box of the lines and cubics in an op range, rotated by `angle` about (cx, cy).
+priv fn ops_box(ops: Ops, from: Mark, to: Mark, cx: f64, cy: f64, angle: f64) -> Box4 {
+    let b = Box4.empty()
+    let c = angle.cos()
+    let s = angle.sin()
+    let q: [f64; 8] = [0.0; 8]
+    let p = from.p
+    for i in from.c..to.c {
+        if ops.cmd[i] == CUBIC {
+            for j in 0..4 {
+                let x = ops.pts[p - 2 + 2 * j] - cx
+                let y = ops.pts[p - 1 + 2 * j] - cy
+                q[2 * j] = x * c - y * s + cx
+                q[2 * j + 1] = x * s + y * c + cy
+            }
+            b.add(q[0], q[1])
+            b.add(q[6], q[7])
+            cubic_axis(mut b, q[0], q[2], q[4], q[6], true)
+            cubic_axis(mut b, q[1], q[3], q[5], q[7], false)
+            p += 6
+        } else {
+            if ops.cmd[i] == LINE {
+                for j in 0..2 {
+                    let x = ops.pts[p - 2 + 2 * j] - cx
+                    let y = ops.pts[p - 1 + 2 * j] - cy
+                    b.add(x * c - y * s + cx, x * s + y * c + cy)
+                }
+            }
+            p += 2
+        }
+    }
+    b
+}
+
+pub fn rotated_box(e: Element, b: Box4) -> Box4 {
+    if e.angle == 0.0 { return b }
+    let cx = (b.x0 + b.x1) / 2.0
+    let cy = (b.y0 + b.y1) / 2.0
+    let hw = (b.x1 - b.x0) / 2.0
+    let hh = (b.y1 - b.y0) / 2.0
+    if e.kind is .Freedraw {
+        // Its points turn, not the box around them.
+        let turned = Box4.empty()
+        for i in 0..e.points.len() / 2 {
+            let (x, y) = rotate(e.x + e.points[2 * i], e.y + e.points[2 * i + 1], cx, cy, e.angle)
+            turned.add(x, y)
+        }
+        return turned
+    }
+    let c = std.f64.abs(e.angle.cos())
+    let s = std.f64.abs(e.angle.sin())
+    let ww = hw * c + hh * s
+    let wh = hw * s + hh * c
+    if e.kind is .Ellipse {
+        ww = std.f64.hypot(hw * c, hh * s)
+        wh = std.f64.hypot(hh * c, hw * s)
+    } else if e.kind is .Diamond {
+        ww = std.f64.max(hw * c, hh * s)
+        wh = std.f64.max(hw * s, hh * c)
+    }
+    Box4 { x0: cx - ww, y0: cy - wh, x1: cx + ww, y1: cy + wh }
+}
+
+// ---- arrow labels --------------------------------------------------------------------------
+
+priv fn cubic_at(p: [f64], t: f64) -> (f64, f64) {
+    let u = 1.0 - t
+    let a = u * u * u
+    let b = 3.0 * u * u * t
+    let c = 3.0 * u * t * t
+    let d = t * t * t
+    (a * p[0] + b * p[2] + c * p[4] + d * p[6], a * p[1] + b * p[3] + c * p[5] + d * p[7])
+}
+
+/// The point `fraction` of the way along an arrow, in scene coordinates.
+priv fn along(e: Element, b: Box4, fraction: f64, only_segment: Option<u64>) -> (f64, f64) {
+    let steps: u64 = 64
+    let pts: Vec<f64> = []
+    if e.round != 0 && !e.elbow {
+        let curve = exact_curve(e.points)
+        let seg: u64 = 0
+        let p: u64 = 2
+        for i in 1..curve.cmd.len() {
+            let wanted = match only_segment { .Some(k) => k == seg, .None => true }
+            if wanted {
+                let from: u64 = if pts.len() == 0 { 0 } else { 1 }
+                for k in from..steps + 1 {
+                    let (x, y) = cubic_at(curve.pts.view_of()[p - 2..p + 6], k.to_f64() / steps.to_f64())
+                    pts.push(x)
+                    pts.push(y)
+                }
+            }
+            seg += 1
+            p += 6
+        }
+    } else {
+        match only_segment {
+            .Some(k) => {
+                for j in 0..4 { pts.push(e.points[2 * k + j]) }
+            }
+            .None => {
+                for j in 0..e.points.len() { pts.push(e.points[j]) }
+            }
+        }
+    }
+    let total: f64 = 0.0
+    let n = pts.len() / 2
+    for i in 1..n { total += std.f64.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]) }
+    let want = total * fraction
+    let x = pts[2 * n - 2]
+    let y = pts[2 * n - 1]
+    for i in 1..n {
+        let dx = pts[2 * i] - pts[2 * i - 2]
+        let dy = pts[2 * i + 1] - pts[2 * i - 1]
+        let d = std.f64.hypot(dx, dy)
+        if want <= d && d > 0.0 {
+            x = pts[2 * i - 2] + dx * want / d
+            y = pts[2 * i - 1] + dy * want / d
+            break
+        }
+        want -= d
+    }
+    turn_with(e, b, x, y)
+}
+
+priv fn turn_with(e: Element, b: Box4, x: f64, y: f64) -> (f64, f64) {
+    if e.angle == 0.0 || e.elbow { return (e.x + x, e.y + y) }
+    rotate(e.x + x, e.y + y, (b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0, e.angle)
+}
+
+/// Centre of an arrow's label.
+pub fn label_center(arrow: Element, b: Box4, position: f64) -> (f64, f64) {
+    if position >= 0.0 { return along(arrow, b, std.f64.min(position, 1.0), .None) }
+    let n = arrow.points.len() / 2
+    if n % 2 == 1 { return turn_with(arrow, b, arrow.points[n - 1], arrow.points[n]) }
+    along(arrow, b, 0.5, .Some(n / 2 - 1))
+}
+
+/// Forgets the sets from `s0` on and what they are made of.
+priv fn Shapes.cut(mut s: Shapes, s0: u64) {
+    if s0 >= s.sets.len() { return }
+    let c = s.sets[s0].c0
+    let p = s.sets[s0].p0
+    // A fill may come before the stroke it was made after.
+    for k in s0..s.sets.len() {
+        c = std.num.min(c, s.sets[k].c0)
+        p = std.num.min(p, s.sets[k].p0)
+    }
+    s.ops.cmd.truncate(c)
+    s.ops.pts.truncate(p)
+    s.sets.truncate(s0)
+}
+
+/// Makes the shape of element `i` anew, after a change.
+pub fn Shapes.rebuild(mut s: Shapes, scene: Scene, i: u64) {
+    let r = s.refs[i]
+    if r.s1 == s.sets.len() { s.cut(r.s0) } else { s.waste += r.s1 - r.s0 }
+    s.build_one(scene, i)
+    let made = s.refs.pop() ?? { return }
+    s.refs[i] = made
+    if s.waste > 4096 && s.waste * 2 > s.sets.len() { s.compact() }
+}
+
+/// Lets go of what no element uses any more.
+priv fn Shapes.compact(mut s: Shapes) {
+    let old = std.mem.replace(mut s.ops, Ops {})
+    let sets = std.mem.take(mut s.sets)
+    for i in 0..s.refs.len() {
+        let r = s.refs[i]
+        let s0 = s.sets.len()
+        for k in r.s0..r.s1 {
+            let set = sets[k]
+            let to = s.ops.mark()
+            let p = set.p0
+            for c in set.c0..set.c1 {
+                let cmd = old.cmd[c]
+                let n: u64 = if cmd == CUBIC { 6 } else { 2 }
+                s.ops.cmd.push(cmd)
+                for j in 0..n { s.ops.pts.push(old.pts[p + j]) }
+                p += n
+            }
+            let end = s.ops.mark()
+            set.c0 = to.c
+            set.c1 = end.c
+            set.p0 = to.p
+            s.sets.push(set)
+        }
+        r.s0 = s0
+        r.s1 = s.sets.len()
+        s.refs[i] = r
+    }
+    s.waste = 0
+}
+
+/// Builds element `i`, which has to be the next one.
+pub fn Shapes.build_one(mut s: Shapes, scene: Scene, i: u64) {
+    let e = scene.elements.get_view(i) ?? { return }
+    let s0 = s.sets.len()
+    let a = s.ops.mark()
+    let coords = Box4 { x0: e.x, y0: e.y, x1: e.x + e.w, y1: e.y + e.h }
+    if e.hidden {
+        s.refs.push(ShapeRef { s0, s1: s0, coords })
+        return
+    }
+    match e.kind {
+        .Rect => { s.rect(e, e.bg) }
+        .Diamond => { s.diamond(e) }
+        .Ellipse => { s.ellipse(e) }
+        .Line | .Arrow => {
+            s.linear(e)
+            let b = stroke_end(s, s0, a)
+            let bounds = ops_box(s.ops, a, b, 0.0, 0.0, 0.0)
+            coords = Box4 { x0: bounds.x0 + e.x, y0: bounds.y0 + e.y, x1: bounds.x1 + e.x, y1: bounds.y1 + e.y }
+            if e.kind is .Arrow {
+                s.arrowhead(e, e.start_head, false, a, b, scene.background)
+                s.arrowhead(e, e.end_head, true, a, b, scene.background)
+            }
+        }
+        .Freedraw => {
+            let b = Box4.empty()
+            let k: u64 = 0
+            while k + 1 < e.points.len() {
+                b.add(e.points[k] + e.x, e.points[k + 1] + e.y)
+                k += 2
+            }
+            coords = b
+            s.freedraw(e)
+        }
+        // What only one of the renderers has shapes for.
+        _ => { s.special(scene, e) }
+    }
+    let s1 = s.sets.len()
+    s.refs.push(ShapeRef { s0, s1, coords })
+}
+
+/// An element's own stroke is generated first: it ends where the fill's ops begin, if there is one.
+priv fn stroke_end(s: Shapes, s0: u64, from: Mark) -> Mark {
+    for i in s0..s.sets.len() {
+        let set = s.sets[i]
+        if set.c0 > from.c { return Mark { c: set.c0, p: set.p0 } }
+    }
+    s.ops.mark()
+}
+
+/// Box a linear element takes on the canvas.
+pub fn linear_box(s: Shapes, e: Element, r: ShapeRef) -> Box4 {
+    if e.angle == 0.0 || r.s0 == r.s1 { return r.coords }
+    // A closed line paints its fill first and its own stroke, if it shows, last; an arrow's stroke comes first.
+    let first = s.sets[if e.kind is .Line { r.s1 - 1 } else { r.s0 }]
+    let from = Mark { c: first.c0, p: first.p0 }
+    let to = Mark { c: first.c1, p: 0 }
+    let b = ops_box(s.ops, from, to, (r.coords.x0 + r.coords.x1) / 2.0 - e.x, (r.coords.y0 + r.coords.y1) / 2.0 - e.y, e.angle)
+    Box4 { x0: b.x0 + e.x, y0: b.y0 + e.y, x1: b.x1 + e.x, y1: b.y1 + e.y }
+}
+
+/// The path of a w by h box with corners of radius r.
+pub fn box_path(w: f64, h: f64, r: f64) -> Ops {
+    let p = Ops {}
+    if r <= 0.0 {
+        p.move_to(0.0, 0.0)
+        p.line_to(w, 0.0)
+        p.line_to(w, h)
+        p.line_to(0.0, h)
+        p.line_to(0.0, 0.0)
+        return p
+    }
+    let k = r * 0.4477
+    p.move_to(r, 0.0)
+    p.line_to(w - r, 0.0)
+    p.cubic_to(w - k, 0.0, w, k, w, r)
+    p.line_to(w, h - r)
+    p.cubic_to(w, h - k, w - k, h, w - r, h)
+    p.line_to(r, h)
+    p.cubic_to(k, h, 0.0, h - k, 0.0, h - r)
+    p.line_to(0.0, r)
+    p.cubic_to(0.0, k, k, 0.0, r, 0.0)
+    p
+}

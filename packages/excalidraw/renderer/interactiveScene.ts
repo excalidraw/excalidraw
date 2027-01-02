@@ -54,11 +54,17 @@ import {
 
 import { renderSelectionElement } from "@excalidraw/element";
 
-import { getCommonBounds, getElementAbsoluteCoords } from "@excalidraw/element";
+import {
+  getCommonBounds,
+  getCommonBoundsDuringMove,
+  getElementAbsoluteCoords,
+} from "@excalidraw/element";
 import {
   getGlobalFixedPointForBindableElement,
   isFocusPointVisible,
 } from "@excalidraw/element";
+
+import type { GroupMove } from "@excalidraw/element";
 
 import type { EditorInterface } from "@excalidraw/common";
 
@@ -1001,6 +1007,128 @@ const renderSelectionBorder = (
   context.restore();
 };
 
+const MAX_BORDERS_IN_PATH = 500;
+
+/** A path of up to `MAX_BORDERS_IN_PATH` borders of one color. */
+type BorderPath = { path: Path2D; color: string };
+
+/**
+ * Puts the plain (undashed, one color) borders of many elements into few
+ * paths, leaving out those outside of the canvas. `rest` are the other borders,
+ * to be rendered one by one.
+ */
+const getPlainSelectionBorders = (
+  canvas: HTMLCanvasElement,
+  appState: InteractiveCanvasAppState,
+  selections: readonly ElementSelectionBorder[],
+  width: number,
+  height: number,
+) => {
+  const zoom = appState.zoom.value;
+  const rest: ElementSelectionBorder[] = [];
+  const paths: BorderPath[] = [];
+  const minX = -appState.scrollX;
+  const minY = -appState.scrollY;
+  const maxX = minX + width / zoom;
+  const maxY = minY + height / zoom;
+  let color: string | null = null;
+  let count = 0;
+  let path!: Path2D;
+  const OwnerPath2D = canvas.ownerDocument.defaultView?.Path2D ?? Path2D;
+
+  for (const selection of selections) {
+    const { selectionColors, dashed, activeEmbeddable, angle, cx, cy } =
+      selection;
+    if (dashed || activeEmbeddable || selectionColors.length !== 1) {
+      rest.push(selection);
+      continue;
+    }
+    const padding =
+      (selection.padding ?? DEFAULT_TRANSFORM_HANDLE_SPACING * 2) / zoom;
+    const x1 = selection.x1 - padding;
+    const y1 = selection.y1 - padding;
+    const x2 = selection.x2 + padding;
+    const y2 = selection.y2 + padding;
+    // a rotated one stays within this distance of its center
+    const reachX = angle ? Math.hypot(x2 - x1, y2 - y1) / 2 : (x2 - x1) / 2;
+    const reachY = angle ? reachX : (y2 - y1) / 2;
+    const edge = 2 / zoom;
+    if (
+      cx + reachX + edge < minX ||
+      cx - reachX - edge > maxX ||
+      cy + reachY + edge < minY ||
+      cy - reachY - edge > maxY
+    ) {
+      continue;
+    }
+    if (count === MAX_BORDERS_IN_PATH || selectionColors[0] !== color) {
+      count = 0;
+      color = selectionColors[0];
+      path = new OwnerPath2D();
+      paths.push({ path, color });
+    }
+    count++;
+    if (angle) {
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const point = (x: number, y: number) =>
+        [
+          cx + (x - cx) * cos - (y - cy) * sin,
+          cy + (x - cx) * sin + (y - cy) * cos,
+        ] as const;
+      path.moveTo(...point(x1, y1));
+      path.lineTo(...point(x2, y1));
+      path.lineTo(...point(x2, y2));
+      path.lineTo(...point(x1, y2));
+      path.closePath();
+    } else {
+      path.rect(x1, y1, x2 - x1, y2 - y1);
+    }
+  }
+
+  return { paths, rest };
+};
+
+const renderSelectionBorders = (
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+  appState: InteractiveCanvasAppState,
+  selections: readonly ElementSelectionBorder[],
+  width: number,
+  height: number,
+) => {
+  const { paths, rest } = getPlainSelectionBorders(
+    canvas,
+    appState,
+    selections,
+    width,
+    height,
+  );
+  context.save();
+  context.translate(appState.scrollX, appState.scrollY);
+  context.lineWidth = 1 / appState.zoom.value;
+  for (const { path, color } of paths) {
+    context.strokeStyle = color;
+    context.stroke(path);
+  }
+  context.restore();
+  for (const selection of rest) {
+    renderSelectionBorder(context, appState, selection);
+  }
+};
+
+/** The borders of a selection that moves, from when it began to. */
+type MovingBorders = {
+  selections: readonly ElementSelectionBorder[];
+  /** how far the elements had moved then */
+  x: number;
+  y: number;
+  /** what else they depend on */
+  key: readonly unknown[];
+};
+
+const movingBorders = new WeakMap<GroupMove, MovingBorders>();
+
 const renderFrameHighlight = (
   context: CanvasRenderingContext2D,
   appState: InteractiveCanvasAppState,
@@ -1647,6 +1775,7 @@ const _renderInteractiveScene = ({
   visibleElements,
   selectedElements,
   allElementsMap,
+  groupMove,
   scale,
   appState: unsnappedAppState,
   renderConfig,
@@ -1904,13 +2033,44 @@ const _renderInteractiveScene = ({
     const lockedSelectionColor = getThemedColor("#ced4da", appState.theme);
     const groupSelectionColor = getThemedColor("#000", appState.theme);
 
-    if (showBoundingBox) {
+    // While the selection only moves, its borders stay the same but for their
+    // place. As long as nobody else has selected anything: that may not move.
+    let canKeepBorders =
+      showBoundingBox &&
+      !!groupMove &&
+      !renderConfig.remoteSelectedElementIds.size &&
+      !appState.activeEmbeddable &&
+      !appState.editingGroupId;
+    const bordersKey = [
+      appState.theme,
+      appState.selectedElementIds,
+      appState.selectedGroupIds,
+      appState.croppingElementId,
+      selectionColor,
+    ];
+    const kept = canKeepBorders ? movingBorders.get(groupMove!) : undefined;
+
+    if (kept?.key.every((value, index) => value === bordersKey[index])) {
+      renderSelectionBorders(
+        canvas,
+        context,
+        {
+          ...appState,
+          scrollX: appState.scrollX + groupMove!.x - kept.x,
+          scrollY: appState.scrollY + groupMove!.y - kept.y,
+        },
+        kept.selections,
+        normalizedWidth,
+        normalizedHeight,
+      );
+    } else if (showBoundingBox) {
       // Optimisation for finding quickly relevant element ids
       const locallySelectedIds = arrayToMap(selectedElements);
 
       const selections: ElementSelectionBorder[] = [];
       // an outline goes with its element while that glides
       const glides = app.remoteTransforms.show(now, elementsMap);
+      canKeepBorders &&= !glides.offsets.size && !glides.elements.size;
 
       for (const element of elementsMap.values()) {
         const selectionColors = [];
@@ -1962,6 +2122,7 @@ const _renderInteractiveScene = ({
                 coords[5] + glide.y,
               ]
             : coords;
+          canKeepBorders &&= groupMove!.ids.has(element.id);
           selections.push({
             angle: shown.angle,
             x1,
@@ -1989,6 +2150,9 @@ const _renderInteractiveScene = ({
       const addSelectionForGroupId = (groupId: GroupId) => {
         const groupElements = getElementsInGroup(elementsMap, groupId);
         const [x1, y1, x2, y2] = getCommonBounds(groupElements);
+        canKeepBorders &&= groupElements.every(({ id }) =>
+          groupMove!.ids.has(id),
+        );
         selections.push({
           angle: 0,
           x1,
@@ -2014,10 +2178,21 @@ const _renderInteractiveScene = ({
         addSelectionForGroupId(appState.editingGroupId);
       }
 
-      selections.forEach((selection) =>
-        renderSelectionBorder(context, appState, selection),
+      if (canKeepBorders) {
+        const { x, y } = groupMove!;
+        movingBorders.set(groupMove!, { selections, x, y, key: bordersKey });
+      }
+      renderSelectionBorders(
+        canvas,
+        context,
+        appState,
+        selections,
+        normalizedWidth,
+        normalizedHeight,
       );
+    }
 
+    if (showBoundingBox) {
       // (not with other elements selected too, when it'd run across them)
       if (
         selectedElements.length === 1 &&
@@ -2091,7 +2266,11 @@ const _renderInteractiveScene = ({
       const dashedLinePadding =
         (DEFAULT_TRANSFORM_HANDLE_SPACING * 2) / appState.zoom.value;
       context.fillStyle = getThemedColor("#fff", appState.theme);
-      const [x1, y1, x2, y2] = getCommonBounds(selectedElements, elementsMap);
+      const [x1, y1, x2, y2] = getCommonBoundsDuringMove(
+        selectedElements,
+        elementsMap,
+        groupMove,
+      );
       const initialLineDash = context.getLineDash();
       context.setLineDash([2 / appState.zoom.value]);
       const lineWidth = context.lineWidth;
@@ -2199,6 +2378,7 @@ const _renderInteractiveScene = ({
       normalizedWidth,
       normalizedHeight,
       appState,
+      groupMove,
     );
 
     context.save();

@@ -5,6 +5,7 @@ import type {
   NonDeletedSceneElementsMap,
 } from "@excalidraw/element/types";
 
+import type { GroupMove } from "@excalidraw/element";
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
 import type {
@@ -84,6 +85,12 @@ export type StaticSceneRenderConfig = {
   elementsMap: RenderableElementsMap;
   allElementsMap: NonDeletedSceneElementsMap;
   visibleElements: readonly NonDeletedExcalidrawElement[];
+  /** changes with the scene; a copy of it is up to date while this is the same */
+  canvasNonce?: string;
+  /** what has only moved together since the scene last changed otherwise */
+  groupMove?: GroupMove | null;
+  /** some elements are drawn on their way to where they are */
+  isGliding?: boolean;
   scale: number;
   appState: StaticCanvasAppState;
   renderConfig: StaticCanvasRenderConfig;
@@ -104,6 +111,8 @@ export type InteractiveSceneRenderConfig = {
   visibleElements: readonly NonDeletedExcalidrawElement[];
   selectedElements: readonly NonDeletedExcalidrawElement[];
   allElementsMap: NonDeletedSceneElementsMap;
+  /** what has only moved together since the scene last changed otherwise */
+  groupMove?: GroupMove | null;
   scale: number;
   appState: InteractiveCanvasAppState;
   renderConfig: InteractiveCanvasRenderConfig;

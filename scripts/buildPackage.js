@@ -104,6 +104,14 @@ function buildProd(config) {
   });
 }
 
+// The Blood renderer loads its module from next to itself
+// (`new URL("./renderer.wasm", import.meta.url)`), which esbuild leaves as it is.
+const copyBloodModule = (outdir) => {
+  const file = "renderer/blood/renderer.wasm";
+  fs.mkdirSync(path.dirname(`${outdir}/${file}`), { recursive: true });
+  fs.copyFileSync(file, `${outdir}/${file}`);
+};
+
 const createESMRawBuild = async () => {
   const chunksConfig = {
     entryPoints: [
@@ -127,12 +135,14 @@ const createESMRawBuild = async () => {
     ...getConfig("dist/dev"),
     ...chunksConfig,
   });
+  copyBloodModule("dist/dev");
 
   // production minified buld without sourcemaps
   await buildProd({
     ...getConfig("dist/prod"),
     ...chunksConfig,
   });
+  copyBloodModule("dist/prod");
 };
 
 (async () => {
