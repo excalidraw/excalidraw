@@ -473,10 +473,10 @@ describe("TTDStreamFetch", () => {
       expect(result.generatedResponse).toBe("partial");
     });
 
-    it("should handle [DONE] marker to terminate stream", async () => {
+    it.each(["data: ", "data:"])("stops at [DONE] with %j", async (prefix) => {
       const mockChunks = [
-        createContentChunk("content"),
-        DONE_CHUNK,
+        `${prefix}${createContentChunkData("content")}\n\n`,
+        `${prefix}[DONE]\n\n`,
         createContentChunk("should not appear"),
       ];
 
