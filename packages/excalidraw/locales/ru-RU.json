@@ -120,13 +120,13 @@
     "minimap": "Мини-карта",
     "zoom": "Масштаб",
     "addToLibrary": "Добавить в библиотеку",
-    "addSelectionToLibrary": "",
+    "addSelectionToLibrary": "Добавить выделенное в библиотеку",
     "removeFromLibrary": "Удалить из библиотеки",
     "libraryLoadingMessage": "Загрузка библиотеки…",
     "libraries": "Просмотреть библиотеки",
     "loadingScene": "Загрузка сцены…",
     "loadScene": "Загрузить сцену из файла",
-    "arrange": "",
+    "arrange": "Упорядочить",
     "align": "Выровнять",
     "alignTop": "Выровнять по верхнему краю",
     "alignBottom": "Выровнять по нижнему краю",
@@ -170,7 +170,7 @@
       "breakPolygon": "Разбить полигон",
       "convertToPolygon": "Преобразовать в полигон"
     },
-    "convertToPieSlice": "",
+    "convertToPieSlice": "Преобразовать в сектор круга",
     "elementLock": {
       "lock": "Блокировать",
       "unlock": "Разблокировать",
@@ -189,7 +189,7 @@
     "zoomToFitViewport": "Масштабировать до области просмотра",
     "zoomToFitSelection": "Увеличить до выделенного",
     "zoomToFit": "Приблизьте все элементы",
-    "zoomToFitEnlarge": "",
+    "zoomToFitEnlarge": "Приблизить все элементы (с увеличением)",
     "installPWA": "Установить Excalidraw локально (PWA)",
     "autoResize": "Включить автоизменение размера текста",
     "toggleAutoResize": "Переключить автоизменение размера текста",
@@ -291,14 +291,14 @@
     "cannotExportEmptyCanvas": "Не может экспортировать пустой холст.",
     "couldNotCopyToClipboard": "Не удалось скопировать в буфер обмена.",
     "decryptFailed": "Не удалось расшифровать данные.",
-    "collabNewerVersion": "",
+    "collabNewerVersion": "Один из участников использует более новую версию Excalidraw. Перезагрузите страницу, чтобы продолжить совместную работу.",
     "uploadedSecurly": "Загружаемые данные защищена сквозным шифрованием, что означает, что сервер Excalidraw и третьи стороны не могут прочитать содержимое.",
     "loadSceneOverridePrompt": "Загрузка рисунка приведёт к замене имеющегося содержимого. Вы хотите продолжить?",
     "collabStopOverridePrompt": "Остановка сессии перезапишет ваш предыдущий, локально сохранённый рисунок. Вы уверены? \n\n(Если вы хотите оставить ваш локальный рисунок, просто закройте вкладку браузера).",
     "errorAddingToLibrary": "Не удалось добавить объект в библиотеку",
     "errorRemovingFromLibrary": "Не удалось удалить объект из библиотеки",
     "confirmAddLibrary": "Будут добавлены фигуры ({{numShapes}}) в вашу библиотеку. Продолжить?",
-    "imageDoesNotContainScene": "",
+    "imageDoesNotContainScene": "Похоже, это изображение не содержит данных рисунка. Был ли при экспорте включён параметр «Включить данные рисунка»?",
     "cannotRestoreFromImage": "Сцена не может быть восстановлена из этого изображения",
     "invalidSceneUrl": "Невозможно импортировать сцену с предоставленного URL. Неверный формат, или не содержит верных Excalidraw JSON данных.",
     "resetLibrary": "Это очистит вашу библиотеку. Вы уверены?",
@@ -315,8 +315,8 @@
     "failedToFetchImage": "Не удалось получить изображение.",
     "cannotResolveCollabServer": "Не удалось подключиться к серверу совместного редактирования. Перезагрузите страницу и повторите попытку.",
     "importLibraryError": "Не удалось загрузить библиотеку",
-    "saveFileError": "",
-    "exportFileChanged": "",
+    "saveFileError": "Не удалось сохранить файл. Попробуйте ещё раз.",
+    "exportFileChanged": "PNG не экспортирован, так как в файле есть более новые изменения.",
     "saveLibraryError": "Не удалось сохранить библиотеку в хранилище. Пожалуйста, сохраните библиотеку в файл локально, чтобы не потерять изменения.",
     "collabSaveFailed": "Не удалось сохранить в базу данных. Если проблема повторится, нужно будет сохранить файл локально, чтобы быть уверенным, что вы не потеряете вашу работу.",
     "collabSaveFailed_sizeExceeded": "Не удалось сохранить в базу данных. Похоже, что холст слишком большой. Нужно сохранить файл локально, чтобы быть уверенным, что вы не потеряете вашу работу.",
@@ -428,7 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Не удалось отобразить предпросмотр",
-    "pngTooLarge": "",
+    "pngTooLarge": "Этот PNG слишком большой для экспорта. Попробуйте меньшее выделение, меньший масштаб или SVG.",
     "canvasTooBig": "Сцена слишком большая.",
     "canvasTooBigTip": "Совет: попробуйте сблизить элементы рисунка."
   },
@@ -544,40 +544,40 @@
     "removeItemsFromLib": "Удалить выбранные объекты из библиотеки"
   },
   "imageExportDialog": {
-    "pngExported": "",
-    "cancelPng": "",
-    "cancelPngSave": "",
-    "finishingPng": "",
-    "backgroundExport": "",
+    "pngExported": "PNG экспортирован",
+    "cancelPng": "Отменить экспорт PNG",
+    "cancelPngSave": "Отменить сохранение PNG",
+    "finishingPng": "Завершение экспорта PNG",
+    "backgroundExport": "Выполнять в фоне",
     "stopPng": {
-      "title": "",
-      "message": "",
-      "keep": "",
-      "stop": ""
+      "title": "Остановить экспорт PNG?",
+      "message": "Новый PNG ещё не готов. Если вы заменяете {{fileName}}, его прежнее содержимое уже утеряно.",
+      "keep": "Продолжить экспорт",
+      "stop": "Остановить экспорт"
     },
-    "savePng": "",
+    "savePng": "Сохранить PNG",
     "largeClipboard": {
-      "title": "",
-      "message": "",
-      "saveHint": "",
-      "copy": ""
+      "title": "Это изображение слишком большое для буфера обмена",
+      "message": "Большие изображения могут занимать много памяти и не вставляться. Excalidraw ограничивает копирование в буфер обмена до {{limit}} мегапикселей.",
+      "saveHint": "Скопируйте изображение меньшего размера или сохраните PNG в полном разрешении.",
+      "copy": "Копировать в размере {{width}} × {{height}}"
     },
     "largePng": {
-      "title": "",
-      "overLimit": "",
-      "message": "",
-      "reduce": "",
-      "atOne": "",
-      "proceed": ""
+      "title": "Экспортировать очень большой PNG?",
+      "overLimit": "Этот PNG превышает ограничение по размеру",
+      "message": "Экспорт такого количества пикселей может занять некоторое время. Некоторым приложениям может быть сложно открыть изображение. Если размер кажется неожиданным, проверьте, нет ли элементов, расположенных далеко от остальных.",
+      "reduce": "Вместо этого можно экспортировать рисунок в масштабе 1×. Ваш обычный масштаб не изменится.",
+      "atOne": "Экспортировать в масштабе 1× ({{width}} × {{height}})",
+      "proceed": "Всё равно экспортировать"
     },
-    "header": "",
+    "header": "Экспорт",
     "label": {
       "withBackground": "Фон",
-      "scaleMatchesDisplay": "",
-      "fileType": "",
+      "scaleMatchesDisplay": "{{scale}}× соответствует этому экрану",
+      "fileType": "Тип файла",
       "onlySelected": "Только выделенное",
       "darkMode": "Тёмная тема",
-      "embedScene": "",
+      "embedScene": "Включить данные рисунка",
       "scale": "Масштаб",
       "padding": "Отступ"
     },
@@ -588,13 +588,13 @@
       "exportToPng": "Экспорт в PNG",
       "exportToSvg": "Экспорт в SVG",
       "copyPngToClipboard": "Скопировать PNG в буфер обмена",
-      "copySvgToClipboard": ""
+      "copySvgToClipboard": "Скопировать SVG в буфер обмена"
     },
     "button": {
-      "download": ""
+      "download": "Скачать {{type}}"
     },
     "hint": {
-      "embedScene": ""
+      "embedScene": "Импортируйте файл позже, чтобы редактировать рисунок"
     }
   },
   "encrypted": {
@@ -603,10 +603,10 @@
   },
   "stats": {
     "angle": "Угол",
-    "arcSweep": "",
-    "arcStart": "",
-    "arcShowInDegrees": "",
-    "arcShowInPercent": "",
+    "arcSweep": "Угол дуги",
+    "arcStart": "Начало",
+    "arcShowInDegrees": "{{property}} (нажмите, чтобы показать в градусах)",
+    "arcShowInPercent": "{{property}} (нажмите, чтобы показать в процентах)",
     "shapes": "Фигуры",
     "height": "Высота",
     "scene": "Сцены",
@@ -791,19 +791,19 @@
       "old": "старый"
     },
     "sceneFonts": "В этой сцене",
-    "favoriteFonts": "",
+    "favoriteFonts": "Избранное",
     "availableFonts": "Доступные шрифты",
-    "loadMore": "",
-    "loadingMore": "",
-    "searchForMore": "",
-    "addToFavorites": "",
-    "removeFromFavorites": "",
-    "searchResults": "",
-    "moreResults": "",
-    "didYouMean": "",
+    "loadMore": "Посмотреть другие шрифты",
+    "loadingMore": "Загрузка…",
+    "searchForMore": "Используйте поиск, чтобы найти другие",
+    "addToFavorites": "Перетащите в избранное",
+    "removeFromFavorites": "Удалить из избранного",
+    "searchResults": "Результаты поиска",
+    "moreResults": "Ещё {{count}}, продолжайте вводить, чтобы уточнить",
+    "didYouMean": "Возможно, вы имели в виду…",
     "empty": "Шрифты не найдены",
-    "searching": "",
-    "topPicksTip": "",
+    "searching": "Поиск…",
+    "topPicksTip": "Перетащите шрифт, чтобы закрепить",
     "resetTopPicks": "Сброс к верхнему ряду по умолчанию"
   },
   "userList": {

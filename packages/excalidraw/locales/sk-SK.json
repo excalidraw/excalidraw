@@ -120,13 +120,13 @@
     "minimap": "Minimapa",
     "zoom": "Priblíženie",
     "addToLibrary": "Pridať do knižnice",
-    "addSelectionToLibrary": "",
+    "addSelectionToLibrary": "Pridať výber do knižnice",
     "removeFromLibrary": "Odstrániť z knižnice",
     "libraryLoadingMessage": "Načítavanie knižnice…",
     "libraries": "Prehliadať knižnice",
     "loadingScene": "Načítavanie scény…",
     "loadScene": "Načítať scénu zo súboru",
-    "arrange": "",
+    "arrange": "Usporiadať",
     "align": "Zarovnanie",
     "alignTop": "Zarovnať nahor",
     "alignBottom": "Zarovnať nadol",
@@ -170,7 +170,7 @@
       "breakPolygon": "Rozdeliť polygón",
       "convertToPolygon": "Zmeniť na polygón"
     },
-    "convertToPieSlice": "",
+    "convertToPieSlice": "Zmeniť na kruhový výsek",
     "elementLock": {
       "lock": "Zamknúť",
       "unlock": "Odomknúť",
@@ -189,7 +189,7 @@
     "zoomToFitViewport": "Priblížiť na veľkosť zobrazenia",
     "zoomToFitSelection": "Priblížiť na výber",
     "zoomToFit": "Priblížiť aby boli zahrnuté všetky prvky",
-    "zoomToFitEnlarge": "",
+    "zoomToFitEnlarge": "Priblížiť aby boli zahrnuté všetky prvky (zväčšiť)",
     "installPWA": "Inštalovať Excalidraw lokálne (PWA)",
     "autoResize": "Zapnúť automatickú zmenu veľkosti textu",
     "toggleAutoResize": "Prepnúť automatickú zmenu veľkosti textu",
@@ -291,14 +291,14 @@
     "cannotExportEmptyCanvas": "Nie je možné exportovať prázdne plátno.",
     "couldNotCopyToClipboard": "Kopírovanie do schránky sa nepodarilo.",
     "decryptFailed": "Nepodarilo sa rozšifrovať údaje.",
-    "collabNewerVersion": "",
+    "collabNewerVersion": "Niektorý zo spolupracovníkov používa novšiu verziu Excalidraw. Ak chcete pokračovať v spolupráci, znovu načítajte stránku.",
     "uploadedSecurly": "Nahratie je zabezpečené end-to-end šifrovaním, takže Excalidraw server a tretie strany nedokážu prečítať jeho obsah.",
     "loadSceneOverridePrompt": "Nahratie externej kresby nahradí existujúci obsah. Prajete si pokračovať?",
     "collabStopOverridePrompt": "Ukončenie schôdze nahradí vašu predchádzajúcu lokálne uloženú scénu. Ste si istý?\n\n(Ak si chcete ponechať lokálnu scénu, jednoducho iba zavrite kartu prehliadača.)",
     "errorAddingToLibrary": "Nepodarilo sa pridať položku do knižnice",
     "errorRemovingFromLibrary": "Nepodarilo sa odstrániť položku z knižnice",
     "confirmAddLibrary": "Týmto sa pridá {{numShapes}} tvar(ov) do vašej knižnice. Ste si istí?",
-    "imageDoesNotContainScene": "",
+    "imageDoesNotContainScene": "Zdá sa, že tento obrázok neobsahuje žiadne údaje kresby. Bola pri exporte zapnutá možnosť „Zahrnúť údaje kresby“?",
     "cannotRestoreFromImage": "Nepodarilo sa obnoviť scénu z tohto obrázkového súboru",
     "invalidSceneUrl": "Nepodarilo sa načítať scénu z poskytnutej URL. Je nevalidná alebo neobsahuje žiadne validné Excalidraw JSON dáta.",
     "resetLibrary": "Týmto vyprázdnite vašu knižnicu. Ste si istý?",
@@ -315,8 +315,8 @@
     "failedToFetchImage": "Načítanie obrázka zlyhalo.",
     "cannotResolveCollabServer": "Nepodarilo sa pripojiť ku kolaboračnému serveru. Prosím obnovte stránku a skúste to znovu.",
     "importLibraryError": "Nepodarilo sa načítať knižnicu",
-    "saveFileError": "",
-    "exportFileChanged": "",
+    "saveFileError": "Súbor sa nepodarilo uložiť. Skúste to znova.",
+    "exportFileChanged": "PNG nebolo exportované, pretože súbor obsahuje novšie zmeny.",
     "saveLibraryError": "Nepodarilo sa uložiť knižnicu. Prosím uložte si vašu knižnicu lokálne do súboru, aby ste nestratili zmeny.",
     "collabSaveFailed": "Uloženie do databázy sa nepodarilo. Ak tento problém pretrváva uložte si váš súbor lokálne aby ste nestratili vašu prácu.",
     "collabSaveFailed_sizeExceeded": "Uloženie do databázy sa nepodarilo, pretože veľkosť plátna je príliš veľká. Uložte si váš súbor lokálne aby ste nestratili vašu prácu.",
@@ -428,7 +428,7 @@
   },
   "canvasError": {
     "cannotShowPreview": "Nie je možné zobraziť náhľad plátna",
-    "pngTooLarge": "",
+    "pngTooLarge": "Toto PNG je na export príliš veľké. Skúste menší výber, menšiu mierku alebo SVG.",
     "canvasTooBig": "Plátno je možno príliš veľké.",
     "canvasTooBigTip": "Tip: skúste presunúť najvzdialenejšie prvky bližšie k sebe."
   },
@@ -544,40 +544,40 @@
     "removeItemsFromLib": "Odstrániť zvolené položky z knižnice"
   },
   "imageExportDialog": {
-    "pngExported": "",
-    "cancelPng": "",
-    "cancelPngSave": "",
-    "finishingPng": "",
-    "backgroundExport": "",
+    "pngExported": "PNG exportované",
+    "cancelPng": "Zrušiť export PNG",
+    "cancelPngSave": "Zrušiť ukladanie PNG",
+    "finishingPng": "Dokončovanie exportu PNG",
+    "backgroundExport": "Spustiť na pozadí",
     "stopPng": {
-      "title": "",
-      "message": "",
-      "keep": "",
-      "stop": ""
+      "title": "Zastaviť export PNG?",
+      "message": "Nové PNG ešte nie je dokončené. Ak nahrádzate {{fileName}}, jeho pôvodný obsah je už stratený.",
+      "keep": "Pokračovať v exporte",
+      "stop": "Zastaviť export"
     },
-    "savePng": "",
+    "savePng": "Uložiť PNG",
     "largeClipboard": {
-      "title": "",
-      "message": "",
-      "saveHint": "",
-      "copy": ""
+      "title": "Tento obrázok je pre schránku príliš veľký",
+      "message": "Veľké obrázky môžu využívať veľa pamäte a nemusia sa dať vložiť. Excalidraw obmedzuje kopírovanie do schránky na {{limit}} megapixelov.",
+      "saveHint": "Skopírujte menší obrázok alebo uložte PNG v plnom rozlíšení.",
+      "copy": "Kopírovať ako {{width}} × {{height}}"
     },
     "largePng": {
-      "title": "",
-      "overLimit": "",
-      "message": "",
-      "reduce": "",
-      "atOne": "",
-      "proceed": ""
+      "title": "Exportovať veľmi veľké PNG?",
+      "overLimit": "Toto PNG prekračuje limit veľkosti",
+      "message": "Export toľkých pixelov môže chvíľu trvať. Niektoré aplikácie môžu mať s otvorením obrázka problémy. Ak je veľkosť neočakávaná, skontrolujte, či niekde nie sú vzdialené prvky.",
+      "reduce": "Kresbu môžete namiesto toho exportovať v mierke 1×. Vaša obvyklá mierka sa nezmení.",
+      "atOne": "Exportovať v mierke 1× ({{width}} × {{height}})",
+      "proceed": "Napriek tomu exportovať"
     },
-    "header": "",
+    "header": "Export",
     "label": {
       "withBackground": "Pozadie",
-      "scaleMatchesDisplay": "",
-      "fileType": "",
+      "scaleMatchesDisplay": "{{scale}}× zodpovedá tejto obrazovke",
+      "fileType": "Typ súboru",
       "onlySelected": "Iba vybrané",
       "darkMode": "Tmavý režim",
-      "embedScene": "",
+      "embedScene": "Zahrnúť údaje kresby",
       "scale": "Mierka",
       "padding": "Odsadenie"
     },
@@ -588,13 +588,13 @@
       "exportToPng": "Exportovať do PNG",
       "exportToSvg": "Exportovať do SVG",
       "copyPngToClipboard": "Kopírovať PNG do schránky",
-      "copySvgToClipboard": ""
+      "copySvgToClipboard": "Kopírovať SVG do schránky"
     },
     "button": {
-      "download": ""
+      "download": "Stiahnuť {{type}}"
     },
     "hint": {
-      "embedScene": ""
+      "embedScene": "Súbor môžete neskôr importovať a kresbu upraviť"
     }
   },
   "encrypted": {
@@ -603,10 +603,10 @@
   },
   "stats": {
     "angle": "Uhol",
-    "arcSweep": "",
-    "arcStart": "",
-    "arcShowInDegrees": "",
-    "arcShowInPercent": "",
+    "arcSweep": "Uhol oblúka",
+    "arcStart": "Začiatok",
+    "arcShowInDegrees": "{{property}} (kliknutím zobrazíte stupne)",
+    "arcShowInPercent": "{{property}} (kliknutím zobrazíte percentá)",
     "shapes": "Tvary",
     "height": "Výška",
     "scene": "Scéna",
@@ -791,19 +791,19 @@
       "old": "staré"
     },
     "sceneFonts": "V tejto scéne",
-    "favoriteFonts": "",
+    "favoriteFonts": "Obľúbené",
     "availableFonts": "Dostupné písma",
-    "loadMore": "",
-    "loadingMore": "",
-    "searchForMore": "",
-    "addToFavorites": "",
-    "removeFromFavorites": "",
-    "searchResults": "",
-    "moreResults": "",
-    "didYouMean": "",
+    "loadMore": "Prehliadať ďalšie písma",
+    "loadingMore": "Načítavanie…",
+    "searchForMore": "Ďalšie nájdete vyhľadávaním",
+    "addToFavorites": "Potiahnite medzi obľúbené",
+    "removeFromFavorites": "Odstrániť z obľúbených",
+    "searchResults": "Výsledky vyhľadávania",
+    "moreResults": "+{{count}} ďalších, pokračujte v písaní pre zúženie",
+    "didYouMean": "Mali ste na mysli…",
     "empty": "Nenašli sa žiadne písma",
-    "searching": "",
-    "topPicksTip": "",
+    "searching": "Vyhľadávanie…",
+    "topPicksTip": "Potiahnutím písmo pripnete",
     "resetTopPicks": "Obnoviť predvolené vybrané písma"
   },
   "userList": {
