@@ -31,7 +31,12 @@ const setupPicker = () => {
   const save = (encode = async () => new Blob(["png"])) =>
     stoppableFileSave(
       encode,
-      { name: "test", extension: "png", description: "PNG" },
+      {
+        name: "test",
+        extension: "png",
+        description: "PNG",
+        fileChangedMessage: "File changed",
+      },
       cancellable,
     );
   return { controller, stream, handle, picker, cancellable, save };
@@ -47,6 +52,7 @@ describe("native PNG save", () => {
         name: "test",
         extension: "png",
         description: "PNG",
+        fileChangedMessage: "File changed",
         fileHandle: handle as unknown as FileSystemFileHandle,
       },
       cancellable,
@@ -108,7 +114,7 @@ describe("native PNG save", () => {
     handle.getFile
       .mockResolvedValueOnce({ size: 0, lastModified: 1 })
       .mockResolvedValue({ size: 100, lastModified: 2 });
-    await expect(save()).rejects.toThrow(/newer changes/);
+    await expect(save()).rejects.toThrow("File changed");
     expect(stream.close).not.toHaveBeenCalled();
     expect(stream.abort).toHaveBeenCalledTimes(1);
     expect(handle.remove).not.toHaveBeenCalled();

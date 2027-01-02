@@ -7,7 +7,6 @@ import {
 import { MIME_TYPES } from "@excalidraw/common";
 
 import { AbortError } from "../errors";
-import { t } from "../i18n";
 
 import { normalizeFile } from "./blob";
 
@@ -94,7 +93,13 @@ type SaveFilePicker = (options: {
  */
 export const stoppableFileSave = async (
   encode: () => Promise<Blob>,
-  opts: FileSaveOptions,
+  opts: FileSaveOptions & {
+    /**
+     * Error for when the file was written to in the meantime. Passed in, as
+     * importing i18n here would add every locale to `@excalidraw/utils`.
+     */
+    fileChangedMessage: string;
+  },
   { ownerWindow, signal, onFileSelected, onCommit }: StoppableSave,
 ) => {
   const encodeAndConfirm = async () => {
@@ -138,7 +143,7 @@ export const stoppableFileSave = async (
       // (e.g. Ctrl+S during a background export). Closing replaces them.
       const file = await handle.getFile().catch(() => null);
       if (file?.size) {
-        throw new Error(t("errors.exportFileChanged"));
+        throw new Error(opts.fileChangedMessage);
       }
       await stream.close();
     } catch (error) {
