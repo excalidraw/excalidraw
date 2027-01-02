@@ -13,6 +13,9 @@ Please add the latest change on the top under the correct section.
 
 ## Unreleased
 
+### Fixes
+
+- Preserved explicit zero dimensions for line and arrow skeletons converted by `convertToExcalidrawElements`. [#11664](https://github.com/excalidraw/excalidraw/pull/11664)
 ### Export dialog: pick the file type first (2026-12-17)
 
 - The image export dialog has a file type switch (PNG or SVG) with one download button and one copy button. It can now copy SVG, and its layout adapts to tablets and phones.
