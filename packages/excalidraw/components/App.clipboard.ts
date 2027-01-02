@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 
 import {
   DEFAULT_VERTICAL_ALIGN,
+  MIME_TYPES,
   getFontString,
   getLineHeight,
   isWritableElement,
@@ -52,7 +53,7 @@ import type React from "react";
 
 import type {
   ClipboardData,
-  ParsedDataTransferFile,
+  ParsedDataTranferList,
   PastedMixedContent,
 } from "../clipboard";
 import type App from "./App";
@@ -120,7 +121,7 @@ export class AppClipboard {
   // TODO: Cover with tests
   private async insertClipboardContent(
     data: ClipboardData,
-    dataTransferFiles: ParsedDataTransferFile[],
+    dataTransferList: ParsedDataTranferList,
     isPlainPaste: boolean,
   ) {
     const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
@@ -137,6 +138,8 @@ export class AppClipboard {
       return;
     }
 
+    const dataTransferFiles = dataTransferList.getFiles();
+
     // ------------------- Mixed content with no files -------------------
     if (dataTransferFiles.length === 0 && !isPlainPaste && data.mixedContent) {
       await this.addElementsFromMixedContentPaste(data.mixedContent, {
@@ -150,13 +153,20 @@ export class AppClipboard {
     // ------------------- Spreadsheet -------------------
 
     if (!isPlainPaste && data.text) {
-      const result = tryParseSpreadsheet(data.text);
+      // A leading tab represents an empty header cell. Keep it for charts
+      // without undoing changes made by the host's onPaste callback.
+      const original = dataTransferList.getData(MIME_TYPES.text);
+      const rawText =
+        original?.startsWith("\t") && original.trim() === data.text
+          ? original
+          : data.text;
+      const result = tryParseSpreadsheet(rawText);
       if (result.ok) {
         this.app.setState({
           openDialog: {
             name: "charts",
             data: result.data,
-            rawText: data.text,
+            rawText,
           },
         });
         return;
@@ -359,8 +369,6 @@ export class AppClipboard {
       // (something something security)
       const dataTransferList = await parseDataTransferEvent(event);
 
-      const filesList = dataTransferList.getFiles();
-
       const data = await parseClipboard(dataTransferList, isPlainPaste);
 
       // the offer for the text pasted before is for the last paste only
@@ -379,7 +387,7 @@ export class AppClipboard {
         }
       }
 
-      await this.insertClipboardContent(data, filesList, isPlainPaste);
+      await this.insertClipboardContent(data, dataTransferList, isPlainPaste);
 
       this.app.setActiveTool(
         { type: this.app.state.preferredSelectionTool.type },
