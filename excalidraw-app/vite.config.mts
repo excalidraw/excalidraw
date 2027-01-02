@@ -451,6 +451,14 @@ export default defineConfig(({ mode }) => {
       }),
       createHtmlPlugin({
         minify: true,
+        inject: {
+          data: {
+            // vite-plugin-html reads the .env files itself, and lets them
+            // override variables set on the command line (which is how
+            // `build:app` enables tracking), so pass vite's value instead
+            ENABLE_TRACKING: envVars.VITE_APP_ENABLE_TRACKING === "true",
+          },
+        },
       }),
     ],
     publicDir: "../public",

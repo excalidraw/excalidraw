@@ -214,7 +214,8 @@
     </header>
     <div id="root"></div>
     <script type="module" src="index.tsx"></script>
-    <% if (typeof PROD != 'undefined' && PROD == true) { %>
+    <% if (typeof PROD != 'undefined' && PROD == true && typeof ENABLE_TRACKING
+    != 'undefined' && ENABLE_TRACKING == true) { %>
     <!-- 100% privacy friendly analytics -->
     <script>
       // need to load this script dynamically bcs. of iframe embed tracking
