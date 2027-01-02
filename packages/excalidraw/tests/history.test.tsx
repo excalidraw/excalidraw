@@ -41,6 +41,7 @@ import type {
   FileId,
   FixedPointBinding,
   FractionalIndex,
+  NonDeletedExcalidrawElement,
   SceneElementsMap,
 } from "@excalidraw/element/types";
 
@@ -59,6 +60,8 @@ import { Excalidraw } from "../index";
 import { createPasteEvent } from "../clipboard";
 
 import * as blobModule from "../data/blob";
+import * as filesystemModule from "../data/filesystem";
+import { serializeAsJSON } from "../data/json";
 
 import {
   DEER_IMAGE_DIMENSIONS,
@@ -5465,6 +5468,124 @@ describe("history", () => {
           }),
         ]);
       });
+    });
+  });
+});
+
+// kept outside of the "history" describe so that it doesn't snapshot the
+// whole history at the end of each test
+describe("history after reopening an earlier save of the scene", () => {
+  const redStroke = COLOR_PALETTE.red[DEFAULT_ELEMENT_STROKE_COLOR_INDEX];
+
+  beforeEach(() => {
+    unmountComponent();
+    vi.clearAllMocks();
+    reseed(7);
+
+    Object.assign(document, {
+      elementFromPoint: () => GlobalTestState.canvas,
+    });
+  });
+
+  /**
+   * Draws a rectangle, saves it, makes its stroke red, reopens the save
+   * through `reopen`, then checks that both the reopen and a later change
+   * can be undone.
+   */
+  const assertReopenIsUndoable = async (
+    reopen: (saved: string) => void | Promise<void>,
+  ) => {
+    await render(<Excalidraw handleKeyboardGlobally={true} />);
+
+    const rect = UI.createElement("rectangle", { x: 10 });
+    const saved = serializeAsJSON(h.elements, h.state, {}, "local");
+
+    togglePopover("Stroke");
+    UI.clickOnTestId("color-red");
+    expect(h.elements).toEqual([
+      expect.objectContaining({ id: rect.id, strokeColor: redStroke }),
+    ]);
+
+    const undoStackLength = API.getUndoStack().length;
+
+    await reopen(saved);
+
+    await waitFor(() =>
+      expect(h.elements).toEqual([
+        expect.objectContaining({ id: rect.id, strokeColor: black }),
+      ]),
+    );
+    // the reopen is recorded
+    expect(API.getUndoStack().length).toBe(undoStackLength + 1);
+
+    // undoing the reopen brings back the red stroke
+    Keyboard.undo();
+    expect(h.elements).toEqual([
+      expect.objectContaining({
+        id: rect.id,
+        strokeColor: redStroke,
+        isDeleted: false,
+      }),
+    ]);
+
+    Keyboard.redo();
+    expect(h.elements).toEqual([
+      expect.objectContaining({ id: rect.id, strokeColor: black }),
+    ]);
+
+    // a change made after the reopen is recorded and can be undone
+    API.setSelectedElements([h.elements[0] as NonDeletedExcalidrawElement]);
+    togglePopover("Background");
+    UI.clickOnTestId("color-blue");
+    expect(API.getUndoStack().length).toBe(undoStackLength + 2);
+    expect(h.elements).toEqual([
+      expect.objectContaining({ id: rect.id, backgroundColor: blue }),
+    ]);
+
+    Keyboard.undo();
+    expect(h.elements).toEqual([
+      expect.objectContaining({
+        id: rect.id,
+        strokeColor: black,
+        backgroundColor: transparent,
+        isDeleted: false,
+      }),
+    ]);
+  };
+
+  it("can undo reopening the scene with Ctrl/Cmd+O", async () => {
+    const fileOpenSpy = vi.spyOn(filesystemModule, "fileOpen");
+    try {
+      await assertReopenIsUndoable(async (saved) => {
+        fileOpenSpy.mockResolvedValue(
+          new File([saved], "drawing.excalidraw", {
+            type: MIME_TYPES.excalidraw,
+          }) as any,
+        );
+        Keyboard.withModifierKeys({ ctrl: true }, () => {
+          Keyboard.keyPress(KEYS.O);
+        });
+        // confirm replacing the (non-empty) scene
+        await waitFor(() =>
+          expect(document.querySelector(".OverwriteConfirm")).not.toBeNull(),
+        );
+        fireEvent.click(
+          document.querySelector(".OverwriteConfirm__Description button")!,
+        );
+      });
+    } finally {
+      fileOpenSpy.mockRestore();
+    }
+  });
+
+  it("can undo reopening the scene with drag&drop", async () => {
+    await assertReopenIsUndoable(async (saved) => {
+      await API.drop([
+        {
+          kind: "file",
+          file: new Blob([saved], { type: MIME_TYPES.json }),
+        },
+      ]);
     });
   });
 });
