@@ -99,7 +99,21 @@ export const SearchMenu = () => {
   const lastSceneNonceRef = useRef<number | undefined>(undefined);
 
   const [focusIndex, setFocusIndex] = useAtom(searchItemInFocusAtom);
-  const elementsMap = app.scene.getNonDeletedElementsMap();
+  const [sceneNonce, setSceneNonce] = useState(() => app.scene.getSceneNonce());
+  const searchQueryRef = useRef(searchQuery);
+  searchQueryRef.current = searchQuery;
+
+  useEffect(() => {
+    return app.scene.onUpdate(() => {
+      if (!searchQueryRef.current) {
+        return;
+      }
+      const nextSceneNonce = app.scene.getSceneNonce();
+      setSceneNonce((prev) =>
+        prev === nextSceneNonce ? prev : nextSceneNonce,
+      );
+    });
+  }, [app]);
 
   useEffect(() => {
     if (isSearching) {
@@ -131,15 +145,7 @@ export const SearchMenu = () => {
         });
       });
     }
-  }, [
-    isSearching,
-    searchQuery,
-    elementsMap,
-    app,
-    setAppState,
-    setFocusIndex,
-    lastSceneNonceRef,
-  ]);
+  }, [isSearching, searchQuery, sceneNonce, app, setAppState, setFocusIndex]);
 
   const goToNextItem = () => {
     if (searchMatches.items.length > 0) {
