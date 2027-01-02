@@ -2,6 +2,11 @@ import type { NonDeletedExcalidrawElement } from "@excalidraw/element/types";
 
 export type ChartElements = readonly NonDeletedExcalidrawElement[];
 
+export type ChartOptions = {
+  /** write each value above its bar or point (bar and line charts) */
+  showValues?: boolean;
+};
+
 export interface Spreadsheet {
   title: string | null;
   labels: string[] | null;

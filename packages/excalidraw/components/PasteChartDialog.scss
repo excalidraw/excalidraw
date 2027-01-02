@@ -12,6 +12,39 @@
       min-width: 0;
     }
 
+    .PasteChartDialog__data {
+      margin-bottom: 1rem;
+    }
+
+    .PasteChartDialog__showValues {
+      margin-bottom: 0.75rem;
+    }
+
+    .PasteChartDialog__dataInput {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--default-border-color);
+      border-radius: var(--border-radius-md);
+      background: var(--input-bg-color);
+      color: var(--text-primary-color);
+      font-family: var(--ui-font-mono, monospace);
+      font-size: 0.875rem;
+      line-height: 1.5;
+      resize: vertical;
+      tab-size: 12;
+    }
+
+    .PasteChartDialog__dataHint {
+      margin-top: 0.25rem;
+      font-size: 0.75rem;
+      color: var(--color-gray-60);
+
+      &--error {
+        color: var(--color-danger);
+      }
+    }
+
     .PasteChartDialog__reshuffleBtn {
       margin-left: auto;
       flex: 0 0 auto;
@@ -95,6 +128,10 @@
       &:focus-visible {
         border-color: $color-blue-5;
         box-shadow: 0 0 0 1px $color-blue-5;
+      }
+      &.ChartPreview--current {
+        border-color: $color-blue-6;
+        box-shadow: 0 0 0 1px $color-blue-6;
       }
 
       @include isMobile {
