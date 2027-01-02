@@ -13,8 +13,8 @@ Other hosts set `window.EXCALIDRAW_BLOOD` to where `public/blood/` is served fro
 ## Build
 
 ```sh
-packages/blood-renderer/build.sh        # -> public/blood/renderer.wasm
-packages/blood-renderer/build.sh check  # only looks for errors
+packages/renderer/blood/build.sh        # -> public/blood/renderer.wasm
+packages/renderer/blood/build.sh check  # only looks for errors
 ```
 
 `build.sh` needs Blood 0.0.19, clang, lld and wasm-opt. What it makes is committed, so nobody needs any of this to work on the editor.

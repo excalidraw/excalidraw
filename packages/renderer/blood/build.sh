@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ "${1:-}" = check ]; then exec blood check; fi
-out="$(cd ../.. && pwd)/public/blood"
+out="$(cd ../../.. && pwd)/public/blood"
 mkdir -p "$out"
 blood build xrender --release --opt s --target wasm32-unknown-unknown --emit cdylib -o "$out/renderer.wasm"
 # 13% less to download than with --opt 3, and as fast

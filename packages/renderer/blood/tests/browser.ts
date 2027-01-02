@@ -21,7 +21,7 @@ export const start = async () => {
     root: HERE,
     configFile: false as const,
     logLevel: "error" as const,
-    publicDir: path.resolve(HERE, "../../../public"),
+    publicDir: path.resolve(HERE, "../../../../public"),
     resolve: { conditions: ["excalidraw-source"] },
     css: { preprocessorOptions: { scss: { api: "modern" as const } } },
     define: {

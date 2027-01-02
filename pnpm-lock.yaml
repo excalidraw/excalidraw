@@ -550,6 +550,8 @@ importers:
 
   packages/math: {}
 
+  packages/renderer: {}
+
   packages/sloppy:
     dependencies:
       '@excalidraw/math':

@@ -1,10 +1,10 @@
 import { createRoot } from "react-dom/client";
 
-import { Excalidraw, restoreElements } from "../../excalidraw";
+import { Excalidraw, restoreElements } from "../../../excalidraw";
 
 import { compare } from "./compare";
 
-import type { ExcalidrawImperativeAPI } from "../../excalidraw/types";
+import type { ExcalidrawImperativeAPI } from "../../../excalidraw/types";
 
 declare global {
   interface Window {
