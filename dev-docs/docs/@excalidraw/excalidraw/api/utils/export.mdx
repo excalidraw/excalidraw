@@ -5,7 +5,7 @@ id: "export"
 
 :::info
 
-We're working on much improved export utilities. Stay tuned!
+The examples below use `@excalidraw/excalidraw` 0.18.1. If you're building from `master`, see the [`exportScene` migration guide](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/CHANGELOG.md#export-api-exportscene-2026-10-18-12347).
 
 :::
 
@@ -133,30 +133,41 @@ Returns a promise which resolves with a [blob](https://developer.mozilla.org/en-
 
 <pre>
 exportToSvg(&#123;<br/>&nbsp;
-  elements:&nbsp; 
-    <a href="https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/element/types.ts#L114">
+  elements:&nbsp;
+    <a href="https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/element/types.ts#L203">
       ExcalidrawElement[]
     </a>,<br/>&nbsp;
-  appState:
-    <a href="https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L95"> AppState
-    </a>,<br/>&nbsp;
-  exportPadding: number,<br/>&nbsp;
-  metadata: string,<br/>&nbsp;
   files:&nbsp;
-  <a href="https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L59">
-      BinaryFiles
-    </a>,<br/>
+    <a href="https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/types.ts#L120">
+      BinaryFiles | null
+    </a>,<br/>&nbsp;
+  appState?:
+    <a href="https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/types.ts#L239"> Partial&lt;AppState&gt;
+    </a>,<br/>&nbsp;
+  exportPadding?: number,<br/>
 &#125;);
 </pre>
 
 | Name | Type | Default | Description |
 | --- | --- | --- | --- |
-| elements | [Excalidraw Element []](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/element/types.ts#L114) |  | The elements to exported as `svg `|
-| appState | [AppState](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L95) | [defaultAppState](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/appState.ts#L11) | The `appState` of the scene |
-| exportPadding | number | 10 | The `padding` to be added on canvas |
-| files | [BinaryFiles](https://github.com/excalidraw/excalidraw/blob/master/packages/excalidraw/types.ts#L64) | undefined | The `files` added to the scene. |
+| elements | [Excalidraw Element []](https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/element/types.ts#L203) |  | The elements to export as SVG |
+| appState | [AppState](https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/types.ts#L239) | [defaultAppState](https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/appState.ts#L20) | The `appState` of the scene |
+| exportPadding | number | 10 | Padding around the drawing |
+| files | [BinaryFiles](https://github.com/excalidraw/excalidraw/blob/v0.18.1/packages/excalidraw/types.ts#L120) | `{}` | Pass `excalidrawAPI.getFiles()` to include images. |
 
-This function returns a promise which resolves to `svg` of the exported drawing.
+Returns a `Promise<SVGSVGElement>`. For a diagram you can reopen and edit in Excalidraw, set `appState.exportEmbedScene` to `true`.
+
+```js
+import { exportToSvg } from "@excalidraw/excalidraw";
+
+const svg = await exportToSvg({
+  elements: excalidrawAPI.getSceneElements(),
+  files: excalidrawAPI.getFiles(),
+  appState: { exportEmbedScene: true },
+});
+```
+
+The SVG now contains a copy of the scene. To share just the rendered drawing, omit `exportEmbedScene` or set it to `false`.
 
 ### exportToClipboard
 
