@@ -82,44 +82,52 @@ export const getSelectedGroupIds = (
     .filter(([groupId, isSelected]) => isSelected)
     .map(([groupId, isSelected]) => groupId);
 
-// given a list of elements, return the the actual group ids that should be selected
-// or used to update the elements
 export const selectGroupsFromGivenElements = (
   elements: readonly NonDeletedExcalidrawElement[],
   appState: Pick<
     ElementsState,
     "selectedGroupIds" | "selectedElementIds" | "editingGroupId"
   >,
-) => {
-  let nextAppState: Pick<
-    ElementsState,
-    "selectedGroupIds" | "selectedElementIds" | "editingGroupId"
-  > = {
-    ...appState,
-    selectedGroupIds: {},
-  };
-
-  for (const element of elements) {
-    let groupIds = element.groupIds;
-    if (appState.editingGroupId) {
-      const indexOfEditingGroup = groupIds.indexOf(appState.editingGroupId);
-      if (indexOfEditingGroup > -1) {
-        groupIds = groupIds.slice(0, indexOfEditingGroup);
-      }
-    }
-    if (groupIds.length > 0) {
-      const groupId = groupIds[groupIds.length - 1];
-      if (nextAppState.selectedGroupIds[groupId] === true) {
-        continue;
-      }
-      nextAppState = {
-        ...nextAppState,
-        ...selectGroup(groupId, nextAppState, elements),
-      };
+): ElementsState["selectedGroupIds"] => {
+  // Keep the order in which groups become candidates, even when their
+  // second members occur in a different order.
+  const candidates = new Map<GroupId, Record<string, true>>();
+  for (const { groupIds } of elements) {
+    const editingIndex = appState.editingGroupId
+      ? groupIds.indexOf(appState.editingGroupId)
+      : -1;
+    const index = (editingIndex === -1 ? groupIds.length : editingIndex) - 1;
+    if (index >= 0 && !candidates.has(groupIds[index])) {
+      candidates.set(groupIds[index], {});
     }
   }
 
-  return nextAppState.selectedGroupIds;
+  if (!candidates.size) {
+    return {};
+  }
+
+  // Like selectGroup, count distinct element IDs at any nesting depth.
+  for (const element of elements) {
+    for (const groupId of element.groupIds) {
+      const members = candidates.get(groupId);
+      if (members) {
+        members[element.id] = true;
+      }
+    }
+  }
+
+  const selectedGroupIds = new Map<GroupId, boolean>();
+  let { editingGroupId } = appState;
+  for (const [groupId, members] of candidates) {
+    if (Object.keys(members).length >= 2) {
+      selectedGroupIds.set(groupId, true);
+    } else if (groupId === editingGroupId || groupId in Object.prototype) {
+      // Match selectGroup's explicit deselection on a fresh selection object.
+      selectedGroupIds.set(groupId, false);
+      editingGroupId = null;
+    }
+  }
+  return Object.fromEntries(selectedGroupIds);
 };
 
 export const editGroupForSelectedElement = <

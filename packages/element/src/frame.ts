@@ -375,15 +375,27 @@ export const getElementsInResizingFrame = (
     appState,
   );
 
-  // new group elements
+  // Keep selection order, but collect members from the entire scene so an
+  // unselected member outside the frame still excludes its group.
+  const elementsByGroup = new Map<string, ExcalidrawElement[]>();
   for (const [id, isSelected] of Object.entries(groupIds)) {
     if (isSelected) {
-      const elementsInGroup = getElementsInGroup(allElements, id);
+      elementsByGroup.set(id, []);
+    }
+  }
 
-      if (elementsAreInFrameBounds(elementsInGroup, frame, elementsMap)) {
-        for (const element of elementsInGroup) {
-          nextElementsInFrame.add(element);
-        }
+  if (elementsByGroup.size) {
+    for (const element of allElements) {
+      for (const groupId of element.groupIds) {
+        elementsByGroup.get(groupId)?.push(element);
+      }
+    }
+  }
+
+  for (const elementsInGroup of elementsByGroup.values()) {
+    if (elementsAreInFrameBounds(elementsInGroup, frame, elementsMap)) {
+      for (const element of elementsInGroup) {
+        nextElementsInFrame.add(element);
       }
     }
   }
@@ -859,31 +871,25 @@ export const omitGroupsContainingFrameLikes = (
    */
   selectedElements?: readonly ExcalidrawElement[],
 ) => {
-  const uniqueGroupIds = new Set<string>();
   const elements = selectedElements || allElements;
-
-  for (const el of elements.values()) {
-    const topMostGroupId = el.groupIds[el.groupIds.length - 1];
-    if (topMostGroupId) {
-      uniqueGroupIds.add(topMostGroupId);
-    }
+  if (selectedElements && !selectedElements.some((el) => el.groupIds.length)) {
+    return [...selectedElements];
   }
 
   const rejectedGroupIds = new Set<string>();
-  for (const groupId of uniqueGroupIds) {
-    if (
-      getElementsInGroup(allElements, groupId).some((el) =>
-        isFrameLikeElement(el),
-      )
-    ) {
-      rejectedGroupIds.add(groupId);
+  for (const element of allElements.values()) {
+    if (isFrameLikeElement(element)) {
+      for (const groupId of element.groupIds) {
+        rejectedGroupIds.add(groupId);
+      }
     }
   }
 
   const ret: ExcalidrawElement[] = [];
 
   for (const element of elements.values()) {
-    if (!rejectedGroupIds.has(element.groupIds[element.groupIds.length - 1])) {
+    const topMostGroupId = element.groupIds.at(-1);
+    if (!topMostGroupId || !rejectedGroupIds.has(topMostGroupId)) {
       ret.push(element);
     }
   }
