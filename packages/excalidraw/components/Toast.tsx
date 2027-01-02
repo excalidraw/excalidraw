@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 
+import { clamp } from "@excalidraw/math";
+
 import { useStableCallback } from "../hooks/useStableCallback";
 
 import { CloseIcon } from "./icons";
@@ -16,7 +18,8 @@ const ProgressBar = ({ progress }: { progress: number }) => (
     <div
       className="Toast__progress-bar-fill"
       style={{
-        width: `${Math.min(5, Math.round(progress * 100))}%`,
+        // at least a sliver, so that the bar reads as one before it fills
+        width: `${clamp(Math.round(progress * 100), 5, 100)}%`,
       }}
     />
   </div>
