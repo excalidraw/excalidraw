@@ -92,6 +92,34 @@ describe("FontPicker", () => {
       };
   });
 
+  it("should be able to open font picker", async () => {
+    const { queryByTestId } = await render(
+      <Excalidraw handleKeyboardGlobally={true} />,
+    );
+
+    Keyboard.keyPress(KEYS.T);
+
+    const fontPickerTrigger = queryByTestId("font-family-show-fonts");
+
+    expect(fontPickerTrigger).not.toBeNull();
+
+    act(() => {
+      fontPickerTrigger!.click();
+    });
+  });
+
+  it("should allow selecting LXGW WenKai", async () => {
+    const { getByTestId, findByTitle } = await render(
+      <Excalidraw handleKeyboardGlobally={true} />,
+    );
+
+    Keyboard.keyPress(KEYS.T);
+    fireEvent.click(getByTestId("font-family-show-fonts"));
+    fireEvent.click(await findByTitle("LXGW WenKai"));
+
+    expect(h.state.currentItemFontFamily).toBe(FONT_FAMILY["LXGW WenKai"]);
+  });
+
   it("only reacts to provider key changes, not resolver identity", async () => {
     // per the `FontProviders` contract a provider key always denotes the same
     // font source, so an inline (per-render) `fontProviders` object must not
@@ -1647,6 +1675,29 @@ describe("FontPicker", () => {
           .querySelectorAll<HTMLElement>("button[value]"),
       ).map((button) => button.title);
 
+    it("leads the available fonts with our own, ahead of a provider's", async () => {
+      await open({
+        fontProviders: {
+          "test.provider": {
+            icon: <span />,
+            resolve,
+            // would sort first
+            availableFonts: ["Aardvark", "Zebra"],
+          },
+        },
+      });
+
+      expect(getGroupFamilies("Available fonts")).toEqual([
+        "Excalifont",
+        "Nunito",
+        "Comic Shanns",
+        "Lilita One",
+        "LXGW WenKai",
+        "Aardvark",
+        "Zebra",
+      ]);
+    });
+
     it("counts a font as the scene's only once an element uses it", async () => {
       await open(undefined, [
         API.createElement({
@@ -1663,6 +1714,7 @@ describe("FontPicker", () => {
         "Excalifont",
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
       ]);
     });
 
@@ -1689,6 +1741,7 @@ describe("FontPicker", () => {
         "Nunito",
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
         "Cascadia",
         "Helvetica",
         "Virgil",
@@ -1744,6 +1797,7 @@ describe("FontPicker", () => {
             "Nunito",
             "Comic Shanns",
             "Lilita One",
+            "LXGW WenKai",
             "Aardvark",
             "Mango",
             "Zulu",
@@ -1914,6 +1968,7 @@ describe("FontPicker", () => {
             FONT_FAMILY.Nunito,
             FONT_FAMILY["Comic Shanns"],
             FONT_FAMILY["Lilita One"],
+            FONT_FAMILY["LXGW WenKai"],
           ].map((fontFamily) =>
             API.createElement({ type: "text", text: "a", fontFamily }),
           ),
@@ -1957,6 +2012,7 @@ describe("FontPicker", () => {
       expect(getGroupFamilies("Available fonts")).toEqual([
         "Comic Shanns",
         "Lilita One",
+        "LXGW WenKai",
       ]);
       expect(
         Array.from(
