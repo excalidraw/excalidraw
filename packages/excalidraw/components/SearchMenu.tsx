@@ -742,7 +742,6 @@ const getMatchInFrame = (
   frame: ExcalidrawFrameLikeElement,
   searchQuery: SearchQuery,
   index: number,
-  zoomValue: number,
   renderEnvironment?: RenderEnvironment,
 ): SearchMatch["matchedLines"] => {
   const text = frame.name ?? getDefaultFrameName(frame);
@@ -780,7 +779,7 @@ const getMatchInFrame = (
       offsetY,
       width,
       height: matchedMetrics.height,
-      showOnCanvas: offsetX + width <= frame.width * zoomValue,
+      showOnCanvas: true,
     },
   ];
 };
@@ -853,7 +852,6 @@ const handleSearch = debounce(
           frame,
           searchQuery,
           match.index,
-          app.state.zoom.value,
           app.renderEnvironment,
         );
 
