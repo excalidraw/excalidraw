@@ -274,7 +274,10 @@ const renderLinkIcon = (
       1,
       Math.floor(height * scale * appState.zoom.value),
     );
-    const backgroundColor = appState.viewBackgroundColor || COLOR_WHITE;
+    const backgroundColor = applyDarkModeFilter(
+      appState.viewBackgroundColor || COLOR_WHITE,
+      appState.theme === THEME.DARK,
+    );
     const cacheKey = getLinkIconCacheKey(
       canvasKey,
       canvasWidth,
