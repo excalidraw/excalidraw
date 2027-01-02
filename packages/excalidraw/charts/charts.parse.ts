@@ -4,6 +4,11 @@ import { type ParseSpreadsheetResult } from "./charts.types";
  * @private exported for testing
  */
 export const tryParseNumber = (s: string): number | null => {
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)[eE][+-]?\d+$/.test(s)) {
+    const value = Number(s);
+    return Number.isFinite(value) ? value : null;
+  }
+
   const match =
     /^([-+]?)[$\u20AC\u00A3\u00A5\u20A9]?([-+]?)([\d.,]+)[%]?$/.exec(s);
   if (!match) {
