@@ -32,11 +32,12 @@ priv fn pen_points(e: Element, size: f64) -> Vec<PenPoint> {
         if !e.simulate_pressure { pr = e.pressures.get_cloned(i) ?? 0.5 }
         // Two points become a line of five.
         if n == 2 && i == 1 {
+            // perfect-freehand leaves out how hard the pen was pressed there.
             for k in 1..5 {
                 let u = k.to_f64() / 4.0
                 xs.push(e.points[0] + (e.points[2] - e.points[0]) * u)
                 xs.push(e.points[1] + (e.points[3] - e.points[1]) * u)
-                xs.push(pr)
+                xs.push(0.5)
             }
         } else {
             xs.push(e.points[2 * i])
@@ -44,6 +45,8 @@ priv fn pen_points(e: Element, size: f64) -> Vec<PenPoint> {
             xs.push(pr)
         }
     }
+    // A stroke that has only begun is a dot.
+    if n == 1 { xs.append_copy([xs[0] + 1.0, xs[1] + 1.0, xs[2]]) }
     let out: Vec<PenPoint> = []
     let last = PenPoint { x: xs[0], y: xs[1], pressure: if e.simulate_pressure { 0.25 } else { xs[2] }, vx: 1.0, vy: 1.0, distance: 0.0, running: 0.0 }
     out.push(last)

@@ -190,7 +190,8 @@ priv fn is_visible(e: Element) -> bool {
     match e.kind {
         .Skip => false
         .Text => e.has_text
-        .Line | .Freedraw => e.points.len() >= 4
+        .Line => e.points.len() >= 4
+        .Freedraw => e.points.len() >= 2
         .Arrow => {
             let n = e.points.len()
             if n < 4 { return false }
