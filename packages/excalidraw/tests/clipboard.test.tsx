@@ -1201,6 +1201,24 @@ describe("paste routing", () => {
     expect(h.elements.length).toBe(0);
   });
 
+  it("preserves an empty first header cell when pasting TSV", async () => {
+    const text = "\tEast\tWest\nJan\t10\t20\nFeb\t30\t40";
+    pasteWithCtrlCmdV(text);
+    await waitFor(() => {
+      expect(h.state.openDialog).toMatchObject({
+        name: "charts",
+        rawText: text,
+        data: {
+          labels: ["Jan", "Feb"],
+          series: [
+            { title: "East", values: [10, 30] },
+            { title: "West", values: [20, 40] },
+          ],
+        },
+      });
+    });
+  });
+
   it("should open the charts dialog for a pasted spreadsheet", async () => {
     pasteWithCtrlCmdV("time\tvalue\n1\t10\n2\t20\n3\t30");
     await waitFor(() => {
