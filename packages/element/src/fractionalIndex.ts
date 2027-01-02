@@ -218,17 +218,32 @@ export const syncMovedIndices = (
 /**
  * Synchronizes all invalid fractional indices within the array order by mutating elements in the passed array.
  *
+ * Pass `preserveVersions` to keep each element's `version` and
+ * `versionNonce` while fixing its index, for elements that aren't part of
+ * the scene's history (e.g. library items), where the fix isn't an edit.
+ *
  * WARN: in edge cases it could modify the elements which were not moved, as it's impossible to guess the actually moved elements from the elements array itself.
  */
 export const syncInvalidIndices = <T extends ExcalidrawElement>(
   elements: readonly T[],
+  options?: { preserveVersions?: boolean },
 ): Ordered<T>[] => {
   const elementsMap = arrayToMap(elements);
   const indicesGroups = getInvalidIndicesGroups(elements);
   const elementsUpdates = generateIndices(elements, indicesGroups);
 
   for (const [element, { index }] of elementsUpdates) {
-    mutateElement(element, elementsMap, { index });
+    mutateElement(
+      element,
+      elementsMap,
+      options?.preserveVersions
+        ? {
+            index,
+            version: element.version,
+            versionNonce: element.versionNonce,
+          }
+        : { index },
+    );
   }
 
   return elements as Ordered<T>[];

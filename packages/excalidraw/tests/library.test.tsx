@@ -422,3 +422,71 @@ describe("distributeLibraryItemsOnSquareGrid()", () => {
     );
   });
 });
+
+// https://github.com/excalidraw/excalidraw/issues/11763
+describe("importing the same library more than once", () => {
+  const importLibrary = async (json: string) => {
+    await act(() =>
+      h.app.library.updateLibrary({
+        libraryItems: new Blob([json], { type: MIME_TYPES.excalidrawlib }),
+        merge: true,
+      }),
+    );
+  };
+
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  it("doesn't duplicate the items of a library file", async () => {
+    const libraryItems: LibraryItems = [
+      {
+        id: "item-a",
+        status: "published",
+        created: 1,
+        name: "A",
+        elements: [API.createElement({ type: "rectangle", id: "rect" })],
+      },
+      {
+        id: "item-b",
+        status: "published",
+        created: 1,
+        name: "B",
+        elements: [API.createElement({ type: "ellipse", id: "ellipse" })],
+      },
+    ];
+    const json = serializeLibraryAsJSON(libraryItems);
+
+    await importLibrary(json);
+    await importLibrary(json);
+
+    const library = await h.app.library.getLatestLibrary();
+    expect(library.map((item) => item.name)).toEqual(["A", "B"]);
+  });
+
+  it("doesn't duplicate the items of a legacy (v1) library file", async () => {
+    const json = (await libraryJSONPromise) as string;
+
+    await importLibrary(json);
+    await importLibrary(json);
+
+    const library = await h.app.library.getLatestLibrary();
+    expect(library).toHaveLength(parseLibraryJSON(json).length);
+  });
+
+  it("still adds an item whose element was edited since", async () => {
+    const element = API.createElement({ type: "rectangle", id: "rect" });
+    const item = (versionNonce: number): LibraryItems[number] => ({
+      id: `item-${versionNonce}`,
+      status: "published",
+      created: 1,
+      elements: [{ ...element, version: 2, versionNonce }],
+    });
+
+    await importLibrary(serializeLibraryAsJSON([item(1)]));
+    await importLibrary(serializeLibraryAsJSON([item(2)]));
+
+    const library = await h.app.library.getLatestLibrary();
+    expect(library).toHaveLength(2);
+  });
+});
