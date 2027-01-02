@@ -93,6 +93,7 @@ const MermaidToExcalidraw = ({
       MERMAID_EXAMPLE,
   );
   const deferredText = useDeferredValue(text);
+  const [previewText, setPreviewText] = useState<string | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const [autoFixCandidate, setAutoFixCandidate] = useState<string | null>(null);
 
@@ -113,7 +114,9 @@ const MermaidToExcalidraw = ({
   const { theme } = useUIAppState();
 
   useEffect(() => {
+    const controller = new app.ownerWindow.AbortController();
     const doRender = async () => {
+      setPreviewText(null);
       if (mermaidToExcalidrawLib.status !== "loaded") {
         return;
       }
@@ -130,9 +133,17 @@ const MermaidToExcalidraw = ({
           mermaidDefinition: deferredText,
           theme,
           renderEnvironment: app.renderEnvironment,
+          signal: controller.signal,
         });
 
-        if (!result.success) {
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (result.success) {
+          if (data.current.elements.length) {
+            setPreviewText(deferredText);
+          }
+        } else {
           const err = result.error ?? new Error("Invalid mermaid definition");
           setError(err);
         }
@@ -147,6 +158,8 @@ const MermaidToExcalidraw = ({
       doRender();
       debouncedSaveMermaidDefinition(deferredText);
     }
+
+    return () => controller.abort();
   }, [deferredText, mermaidToExcalidrawLib, isActive, theme, app]);
 
   useEffect(() => {
@@ -244,7 +257,13 @@ const MermaidToExcalidraw = ({
     };
   }, [deferredText, error?.message, isActive, mermaidToExcalidrawLib]);
 
+  // The editor can be ahead of both the deferred text and its async preview.
+  const canInsert = isActive && previewText === text;
+
   const onInsertToEditor = () => {
+    if (!canInsert) {
+      return;
+    }
     insertToEditor({
       app,
       data,
@@ -282,17 +301,14 @@ const MermaidToExcalidraw = ({
             placeholder={t("mermaid.inputPlaceholder")}
             onChange={(value) => setText(value)}
             errorLine={errorLine}
-            onKeyboardSubmit={() => {
-              onInsertToEditor();
-            }}
+            onKeyboardSubmit={onInsertToEditor}
           />
         </TTDDialogPanel>
         <TTDDialogPanel
           panelActions={[
             {
-              action: () => {
-                onInsertToEditor();
-              },
+              action: onInsertToEditor,
+              disabled: !canInsert,
               label: t("mermaid.button"),
               icon: ArrowRightIcon,
               variant: "button",
