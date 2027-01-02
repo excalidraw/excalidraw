@@ -30,6 +30,19 @@ const at = (clientX: number, clientY: number) => ({
   clientY,
 });
 
+const primaryButton = {
+  pointerId: 1,
+  pointerType: "mouse",
+  button: POINTER_BUTTON.MAIN,
+  buttons: 1,
+};
+
+const atPrimary = (clientX: number, clientY: number) => ({
+  ...primaryButton,
+  clientX,
+  clientY,
+});
+
 const getViewport = () => ({
   scrollX: h.state.scrollX,
   scrollY: h.state.scrollY,
@@ -213,5 +226,51 @@ describe("secondary-button pan", () => {
     fireEvent.contextMenu(canvas(), at(100, 100));
     fireEvent.pointerUp(window, { ...at(100, 100), buttons: 0 });
     expect(h.state.contextMenu).toBe(null);
+  });
+});
+
+describe("view-mode pointer updates", () => {
+  beforeEach(async () => {
+    await render(<Excalidraw />);
+  });
+
+  it("reports the press of a view-mode pan", () => {
+    const onPointerUpdate = vi.fn();
+    GlobalTestState.renderResult.rerender(
+      <Excalidraw onPointerUpdate={onPointerUpdate} />,
+    );
+    API.setAppState({ viewModeEnabled: true });
+
+    const pressed = atPrimary(100, 100);
+    fireEvent.pointerDown(canvas(), pressed);
+    // the press reaches collaborators even though the pan pauses position
+    // updates afterwards
+    expect(onPointerUpdate).toHaveBeenCalledTimes(1);
+    expect(onPointerUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pointer: {
+          ...viewportCoordsToSceneCoords(pressed, h.state),
+          tool: "pointer",
+        },
+        button: "down",
+      }),
+    );
+
+    fireEvent.pointerMove(canvas(), atPrimary(106, 100));
+    fireEvent.pointerMove(canvas(), atPrimary(140, 135));
+    expect(onPointerUpdate).toHaveBeenCalledTimes(1);
+
+    const released = { ...atPrimary(150, 145), buttons: 0 };
+    fireEvent.pointerUp(canvas(), released);
+    expect(onPointerUpdate).toHaveBeenCalledTimes(2);
+    expect(onPointerUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        pointer: {
+          ...viewportCoordsToSceneCoords(released, h.state),
+          tool: "pointer",
+        },
+        button: "up",
+      }),
+    );
   });
 });
