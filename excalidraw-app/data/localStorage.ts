@@ -8,6 +8,16 @@ import type { AppState } from "@excalidraw/excalidraw/types";
 
 import { STORAGE_KEYS } from "../app_constants";
 
+/** `false` if the browser denies access, e.g. when all cookies are blocked */
+export const isLocalStorageAccessible = () => {
+  try {
+    localStorage.getItem(STORAGE_KEYS.LOCAL_STORAGE_APP_STATE);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const saveUsernameToLocalStorage = (username: string) => {
   try {
     localStorage.setItem(
