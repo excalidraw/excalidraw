@@ -3,48 +3,54 @@
 
 import { viewportCoordsToSceneCoords } from "@excalidraw/common";
 
-import type { Zoom } from "@excalidraw/common";
+import type { Bounds, Zoom } from "@excalidraw/common";
 
 import { getCommonBounds, getElementBounds } from "./bounds";
 
 import type { ElementsMap, ExcalidrawElement } from "./types";
 import type { Offsets } from "./types";
 
+type ViewTransformations = {
+  zoom: Zoom;
+  offsetLeft: number;
+  offsetTop: number;
+  scrollX: number;
+  scrollY: number;
+};
+
+/** The part of the scene that the viewport shows. */
+export const getViewportSceneBounds = (
+  width: number,
+  height: number,
+  viewTransformations: ViewTransformations,
+): Bounds => {
+  const { offsetLeft, offsetTop } = viewTransformations;
+  const topLeft = viewportCoordsToSceneCoords(
+    { clientX: offsetLeft, clientY: offsetTop },
+    viewTransformations,
+  );
+  const bottomRight = viewportCoordsToSceneCoords(
+    { clientX: offsetLeft + width, clientY: offsetTop + height },
+    viewTransformations,
+  );
+  return [topLeft.x, topLeft.y, bottomRight.x, bottomRight.y];
+};
+
 export const isElementInViewport = (
   element: ExcalidrawElement,
   width: number,
   height: number,
-  viewTransformations: {
-    zoom: Zoom;
-    offsetLeft: number;
-    offsetTop: number;
-    scrollX: number;
-    scrollY: number;
-  },
+  viewTransformations: ViewTransformations,
   elementsMap: ElementsMap,
 ) => {
   const [x1, y1, x2, y2] = getElementBounds(element, elementsMap); // scene coordinates
-  const topLeftSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft,
-      clientY: viewTransformations.offsetTop,
-    },
-    viewTransformations,
-  );
-  const bottomRightSceneCoords = viewportCoordsToSceneCoords(
-    {
-      clientX: viewTransformations.offsetLeft + width,
-      clientY: viewTransformations.offsetTop + height,
-    },
+  const [minX, minY, maxX, maxY] = getViewportSceneBounds(
+    width,
+    height,
     viewTransformations,
   );
 
-  return (
-    topLeftSceneCoords.x <= x2 &&
-    topLeftSceneCoords.y <= y2 &&
-    bottomRightSceneCoords.x >= x1 &&
-    bottomRightSceneCoords.y >= y1
-  );
+  return minX <= x2 && minY <= y2 && maxX >= x1 && maxY >= y1;
 };
 
 export const isElementCompletelyInViewport = (

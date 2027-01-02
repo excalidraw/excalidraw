@@ -758,6 +758,9 @@ export const isShallowEqual = <
           }),
   debug = false,
 ) => {
+  if ((objA as unknown) === objB) {
+    return true;
+  }
   const aKeys = Object.keys(objA);
   const bKeys = Object.keys(objB);
   if (aKeys.length !== bKeys.length) {

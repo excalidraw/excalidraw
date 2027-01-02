@@ -27,6 +27,7 @@ export * from "./arrows/focus";
 export * from "./fractionalIndex";
 export * from "./frame";
 export * from "./frameChildren";
+export * from "./groupMove";
 export * from "./groups";
 export * from "./heading";
 export * from "./image";

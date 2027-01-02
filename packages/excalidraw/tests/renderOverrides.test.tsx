@@ -692,6 +692,37 @@ describe("render override geometry", () => {
     );
   });
 
+  it("shows an element that is dragged into view by its offset", () => {
+    const rect = API.createElement({
+      type: "rectangle",
+      x: 400,
+      y: 100,
+      width: 50,
+      height: 50,
+    });
+    const { scene, visibleWith } = setup([rect]);
+    const originalElements = new Map([[rect.id, { ...rect }]]);
+    const selected = [rect];
+    const drag = (x: number) =>
+      Element.dragSelectedElements(
+        { originalElements },
+        selected,
+        { x, y: 0 },
+        scene,
+        { x: 0, y: 0 },
+        null,
+      );
+    // all the time in view by its own place
+    const overrides = new Map([[rect.id, { offset: { x: 300, y: 0 } }]]);
+    drag(-10);
+    expect(visibleWith(overrides)).not.toContain(rect);
+    drag(-300);
+    expect(scene.getGroupMove()).not.toBe(null);
+    expect(visibleWith(overrides)).toContain(rect);
+    drag(-10);
+    expect(visibleWith(overrides)).not.toContain(rect);
+  });
+
   it("reuses the document-visible set for opacity-only snapshots without viewport geometry", () => {
     const rects = Array.from({ length: 20 }, (_, index) =>
       API.createElement({
