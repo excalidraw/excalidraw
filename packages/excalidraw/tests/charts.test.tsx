@@ -1,4 +1,6 @@
-import { tryParseSpreadsheet } from "../charts";
+import { SPREADSHEET_MAX_CELLS } from "@excalidraw/element";
+
+import { tryParseSpreadsheet, tryParseTable } from "../charts";
 
 describe("tryParseSpreadsheet", () => {
   it("works for numbers with comma in them", () => {
@@ -229,5 +231,60 @@ B,"2`,
     );
 
     expect(result).toEqual({ ok: false, reason: "Value is not numeric" });
+  });
+});
+
+describe("tryParseTable", () => {
+  it.each([
+    ["CSV", "Name,Role\r\nAda,Engineer\r\n"],
+    ["semicolons", "Name;Role\nAda;Engineer"],
+    ["TSV", "Name\tRole\nAda\tEngineer"],
+  ])("parses %s", (_, text) => {
+    expect(tryParseTable(text)).toEqual([
+      ["Name", "Role"],
+      ["Ada", "Engineer"],
+    ]);
+  });
+
+  it("parses quoted cells", () => {
+    expect(
+      tryParseTable('Name,Notes\nAda,"one, ""two""\nthree"\nAlan,'),
+    ).toEqual([
+      ["Name", "Notes"],
+      ["Ada", 'one, "two"\nthree'],
+      ["Alan", ""],
+    ]);
+  });
+
+  it("keeps empty cells and rows, but for blank lines", () => {
+    expect(tryParseTable("\tQ1\tQ2\n\t\t\n\nAda\tyes\t\n")).toEqual([
+      ["", "Q1", "Q2"],
+      ["", "", ""],
+      ["Ada", "yes", ""],
+    ]);
+  });
+
+  it("parses a single row only if it's been copied from a spreadsheet", () => {
+    expect(tryParseTable("Ada\tEngineer\n")).toEqual([["Ada", "Engineer"]]);
+    expect(tryParseTable("Hello, world")).toBe(null);
+  });
+
+  it.each([
+    ["nothing", ""],
+    ["lines", "one\ntwo\nthree"],
+    ["prose", "Hello, world\nThis is, as you see, some text"],
+    ["code", "let a = 1;\nlet b = 2;"],
+    ["indented lines", "\tone\n\ttwo"],
+  ])("isn't taken in by %s", (_, text) => {
+    expect(tryParseTable(text)).toBe(null);
+  });
+
+  it("parses no more than fits a spreadsheet", () => {
+    const getText = (rowCount: number) =>
+      Array.from({ length: rowCount }, (_, row) => `a${row},b`).join("\n");
+    expect(tryParseTable(getText(SPREADSHEET_MAX_CELLS / 2))?.length).toBe(
+      SPREADSHEET_MAX_CELLS / 2,
+    );
+    expect(tryParseTable(getText(SPREADSHEET_MAX_CELLS / 2 + 1))).toBe(null);
   });
 });

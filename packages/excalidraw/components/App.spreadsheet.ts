@@ -3,6 +3,8 @@ import { flushSync } from "react-dom";
 import {
   EVENT,
   KEYS,
+  TEXT_ALIGN,
+  VERTICAL_ALIGN,
   arrayToMap,
   isTransparent,
   randomId,
@@ -11,6 +13,7 @@ import {
 import {
   SPREADSHEET_COLUMN_WIDTH,
   SPREADSHEET_MAX_CELLS,
+  Scene,
   canBeInSpreadsheetCell,
   fitSpreadsheetText,
   fitSpreadsheetUnit,
@@ -43,6 +46,7 @@ import {
   newElement,
   newElementWith,
   newSpreadsheetElement,
+  newTextElement,
   syncMovedIndices,
   unbindBindingElement,
   updateSpreadsheetLayout,
@@ -59,6 +63,7 @@ import type {
 import type {
   ExcalidrawElement,
   ExcalidrawSpreadsheetElement,
+  ExcalidrawTextElementWithContainer,
   NonDeleted,
   NonDeletedExcalidrawElement,
   PointerType,
@@ -1329,14 +1334,20 @@ export class AppSpreadsheet {
     };
   }
 
-  /**
-   * Inserts an empty spreadsheet in the middle of the view, selected, for the
-   * selection tool to go on with
-   */
-  insert = (
-    rowCount = this.defaultSize.rowCount,
-    columnCount = this.defaultSize.columnCount,
-  ) => {
+  /** the middle of the view */
+  private get viewCenter() {
+    const { width, height, zoom, scrollX, scrollY } = this.app.state;
+    return {
+      x: width / 2 / zoom.value - scrollX,
+      y: height / 2 / zoom.value - scrollY,
+    };
+  }
+
+  private newSheet(
+    rowCount: number,
+    columnCount: number,
+    center: Readonly<{ x: number; y: number }>,
+  ) {
     const { state } = this.app;
     const sheet = newSpreadsheetElement({
       x: 0,
@@ -1350,25 +1361,110 @@ export class AppSpreadsheet {
       roundness: this.app.getCurrentItemRoundness("spreadsheet"),
       opacity: state.currentItemOpacity,
     });
-    const center = {
-      x: state.width / 2 / state.zoom.value - state.scrollX,
-      y: state.height / 2 / state.zoom.value - state.scrollY,
-    };
-    this.app.insertNewElement(
-      newElementWith(sheet, {
-        x: center.x - sheet.width / 2,
-        y: center.y - sheet.height / 2,
-        frameId: this.app.getTopLayerFrameAtSceneCoords(center)?.id ?? null,
-      }),
-    );
+    return newElementWith(sheet, {
+      x: center.x - sheet.width / 2,
+      y: center.y - sheet.height / 2,
+      frameId: this.app.getTopLayerFrameAtSceneCoords(center)?.id ?? null,
+    });
+  }
+
+  /**
+   * Inserts an empty spreadsheet in the middle of the view, selected, for the
+   * selection tool to go on with
+   */
+  insert = (
+    rowCount = this.defaultSize.rowCount,
+    columnCount = this.defaultSize.columnCount,
+  ) => {
+    const sheet = this.newSheet(rowCount, columnCount, this.viewCenter);
+    this.app.insertNewElement(sheet);
+    this.selectInserted(sheet);
+  };
+
+  /**
+   * Inserts a spreadsheet with the texts in its cells, selected as above
+   *
+   * @param rows all as long
+   */
+  insertTable = (
+    rows: readonly (readonly string[])[],
+    center: Readonly<{ x: number; y: number }> = this.viewCenter,
+  ): Sheet => {
+    const { sheet, elements } = this.createTable(rows, center);
+    this.app.insertNewElements(elements);
+    this.selectInserted(sheet);
+    return sheet;
+  };
+
+  private selectInserted(sheet: Sheet) {
     this.app.store.scheduleCapture();
     this.app.setActiveTool(
-      { type: state.preferredSelectionTool.type },
+      { type: this.app.state.preferredSelectionTool.type },
       { keepSelection: true },
     );
     // (ending the editing of another one, or of a group)
     this.app.selection.clear();
     this.app.selection.select(sheet.id);
+  }
+
+  /**
+   * A spreadsheet with the texts in its cells, as if they'd been typed there,
+   * laid out around the point: all its elements, not in the scene yet.
+   *
+   * @param rows all as long
+   */
+  createTable = (
+    rows: readonly (readonly string[])[],
+    center: Readonly<{ x: number; y: number }> = this.viewCenter,
+  ): { sheet: Sheet; elements: NonDeletedExcalidrawElement[] } => {
+    const { state, renderEnvironment } = this.app;
+    const sheet = this.newSheet(rows.length, rows[0].length, center);
+    const cells = rows.flatMap((texts, row) =>
+      texts.flatMap((text, col) => (text ? [{ row, col, text }] : [])),
+    );
+    const scene = new Scene([sheet], { skipValidation: true });
+    const labels: NonDeleted<ExcalidrawTextElementWithContainer>[] = [];
+    const contents = this.insertTextCells(
+      sheet,
+      cells.map(({ row, col }) => ({ row, col })),
+      scene,
+    ).flatMap((container, index) => {
+      const label = newTextElement({
+        x: container.x + container.width / 2,
+        y: container.y + container.height / 2,
+        text: cells[index].text,
+        strokeColor: state.currentItemStrokeColor,
+        backgroundColor: state.currentItemBackgroundColor,
+        fillStyle: state.currentItemFillStyle,
+        strokeWidth: this.app.getCurrentItemStrokeWidth("text"),
+        strokeStyle: state.currentItemStrokeStyle,
+        roughness: state.currentItemRoughness,
+        opacity: state.currentItemOpacity,
+        fontSize: state.currentItemFontSize,
+        fontFamily: state.currentItemFontFamily,
+        textAlign: TEXT_ALIGN.CENTER,
+        verticalAlign: VERTICAL_ALIGN.MIDDLE,
+        containerId: container.id,
+        groupIds: container.groupIds,
+        frameId: container.frameId,
+        renderEnvironment,
+      }) as NonDeleted<ExcalidrawTextElementWithContainer>;
+      labels.push(label);
+      scene.mutateElement(container, {
+        boundElements: [{ type: "text", id: label.id }],
+      });
+      return [container, label];
+    });
+    scene.replaceAllElements([sheet, ...contents], { skipValidation: true });
+
+    for (const label of labels) {
+      fitSpreadsheetText(label, sheet, scene, { renderEnvironment });
+    }
+    updateSpreadsheetLayout(sheet, scene, {
+      renderEnvironment,
+      anchor: { x: 0.5, y: 0.5 },
+    });
+    return { sheet, elements: [sheet, ...contents] };
   };
 
   /**
@@ -1465,8 +1561,8 @@ export class AppSpreadsheet {
   private insertTextCells(
     sheet: Sheet,
     positions: readonly SpreadsheetCellPosition[],
+    scene = this.app.scene,
   ) {
-    const { scene } = this.app;
     const elementsMap = scene.getNonDeletedElementsMap();
     const elements = positions.map((position) =>
       newElement({

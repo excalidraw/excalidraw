@@ -321,6 +321,8 @@ export type ScrollConstraints = {
   offsets?: Offsets;
 };
 
+export type ToastAction = { label: string; onClick: () => void };
+
 export interface AppState extends ElementsState {
   contextMenu: {
     items: ContextMenuItems;
@@ -350,6 +352,12 @@ export interface AppState extends ElementsState {
    * element per line (set from the toast shown after such a paste)
    */
   splitOnPaste: boolean;
+  /**
+   * user preference whether a table (CSV, TSV) is pasted as a spreadsheet, if
+   * there's no choice of charts for it (set from the toast shown after such a
+   * paste)
+   */
+  spreadsheetOnPaste: boolean;
   /**
    * user preference for what the wheel does: with a `trackpad` a plain wheel
    * pans; with a `mouse` a plain wheel zooms. Ctrl/cmd+wheel (how a pinch is
@@ -448,8 +456,8 @@ export interface AppState extends ElementsState {
     message: React.ReactNode;
     closable?: boolean;
     duration?: number;
-    /** a link-like button after the message; it closes the toast, too */
-    action?: { label: string; onClick: () => void };
+    /** link-like button(s) after the message; these close the toast, too */
+    action?: ToastAction | readonly ToastAction[];
   } | null;
   zenModeEnabled: boolean;
   minimapEnabled: boolean;

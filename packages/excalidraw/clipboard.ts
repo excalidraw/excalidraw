@@ -325,6 +325,15 @@ export const readSystemClipboard = async () => {
   return types;
 };
 
+/** as `trim()`, but for tabs: the first or last cell of a TSV may be empty */
+const trimExceptTabs = (text: string) => {
+  let end = text.length;
+  while (end > 0 && /[^\S\t]/.test(text[end - 1])) {
+    end--;
+  }
+  return text.slice(0, end).replace(/^[^\S\t]+/, "");
+};
+
 /**
  * Parses "paste" ClipboardEvent.
  */
@@ -356,7 +365,7 @@ const parseClipboardEventTextData = async (
 
     return {
       type: "text",
-      value: (dataList.getData(MIME_TYPES.text) || "").trim(),
+      value: trimExceptTabs(dataList.getData(MIME_TYPES.text) || ""),
     };
   } catch {
     return { type: "text", value: "" };

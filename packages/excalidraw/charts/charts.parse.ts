@@ -1,3 +1,5 @@
+import { SPREADSHEET_MAX_CELLS } from "@excalidraw/element";
+
 import { type ParseSpreadsheetResult } from "./charts.types";
 
 /**
@@ -129,7 +131,7 @@ export const tryParseCells = (cells: string[][]): ParseSpreadsheetResult => {
 };
 
 /**
- * Splits delimited text into rows of trimmed cells, dropping empty rows.
+ * Splits delimited text into rows of trimmed cells.
  *
  * A cell that's quoted as a whole (`"8,456"`) can contain delimiters, line
  * breaks, and quotes escaped as `""`. Any other quotes are plain text, so that
@@ -157,33 +159,65 @@ const parseDelimitedText = (
     rows[rows.length - 1].push((quoted?.replace(/""/g, '"') ?? plain).trim());
   }
 
-  return rows.filter((row) => row.some((cell) => cell));
+  return rows;
 };
 
-export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
+/** parses the text with the delimiter that fits it best */
+const parseWithBestDelimiter = (text: string) => {
   // Copy/paste from excel, spreadsheets, TSV, CSV, semicolon-separated.
   const normalizedText = text.replace(/\r\n?/g, "\n");
-  const parseDelimitedLines = (delimiter: "\t" | "," | ";") =>
-    parseDelimitedText(normalizedText, delimiter);
 
   // Score each delimiter: prefer consistent column counts with the most columns.
   // A delimiter that produces all single-column rows likely isn't the right one.
   const candidates = (["\t", ",", ";"] as const).map((delimiter) => {
-    const parsed = parseDelimitedLines(delimiter);
-    const numCols = parsed[0]?.length ?? 0;
+    const rows = parseDelimitedText(normalizedText, delimiter);
+    const nonEmptyRows = rows.filter((row) => row.some((cell) => cell));
+    const numCols = nonEmptyRows[0]?.length ?? 0;
     const isConsistent =
-      parsed.length > 0 && parsed.every((line) => line.length === numCols);
-    return { delimiter, parsed, numCols, isConsistent };
+      nonEmptyRows.length > 0 &&
+      nonEmptyRows.every((row) => row.length === numCols);
+    return { delimiter, rows, nonEmptyRows, numCols, isConsistent };
   });
 
   // Prefer: consistent + most columns. Among ties, tab > comma > semicolon
   // (the array order already encodes this priority).
-  const best =
+  return (
     candidates.find((c) => c.isConsistent && c.numCols > 1) ??
     candidates.find((c) => c.isConsistent) ??
-    candidates[0];
+    candidates[0]
+  );
+};
 
-  const lines = best.parsed;
+/**
+ * The cells of a table (CSV, TSV, or what's copied from a spreadsheet app), row
+ * by row, all as long — or `null` if the text isn't one, or has more cells than
+ * a spreadsheet element can.
+ */
+export const tryParseTable = (text: string): string[][] | null => {
+  const { delimiter, rows, nonEmptyRows, numCols, isConsistent } =
+    parseWithBestDelimiter(text);
+  if (
+    !isConsistent ||
+    // a line with commas is a sentence; one with tabs, a row that's been copied
+    (nonEmptyRows.length < 2 && delimiter !== "\t")
+  ) {
+    return null;
+  }
+  // at least two columns with something in them: indented lines have none
+  // before the tab, and lines of code none after the semicolon
+  const columnsWithContent = nonEmptyRows[0].filter((_, col) =>
+    nonEmptyRows.some((row) => row[col]),
+  );
+  if (columnsWithContent.length < 2) {
+    return null;
+  }
+  // blank lines aren't rows, but rows of empty cells are
+  const table = rows.filter((row) => row.length === numCols);
+  return table.length * numCols <= SPREADSHEET_MAX_CELLS ? table : null;
+};
+
+export const tryParseSpreadsheet = (text: string): ParseSpreadsheetResult => {
+  const lines = parseWithBestDelimiter(text).nonEmptyRows;
 
   if (lines.length === 0) {
     return { ok: false, reason: "No values" };

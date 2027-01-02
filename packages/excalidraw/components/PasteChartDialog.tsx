@@ -1,11 +1,18 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { newTextElement } from "@excalidraw/element";
 
-import type { ChartType } from "@excalidraw/element/types";
+import type {
+  ChartType,
+  NonDeletedExcalidrawElement,
+} from "@excalidraw/element/types";
 
 import { trackEvent } from "../analytics";
-import { isSpreadsheetValidForChartType, renderSpreadsheet } from "../charts";
+import {
+  isSpreadsheetValidForChartType,
+  renderSpreadsheet,
+  tryParseTable,
+} from "../charts";
 import { t } from "../i18n";
 import { exportScene } from "../scene/export";
 
@@ -19,8 +26,6 @@ import "./PasteChartDialog.scss";
 import { bucketFillIcon } from "./icons";
 
 import type { ChartElements, Spreadsheet } from "../charts";
-
-type OnPlainTextPaste = (rawText: string) => void;
 
 type OnInsertChart = (chartType: ChartType, elements: ChartElements) => void;
 
@@ -122,32 +127,27 @@ const ChartPreviewBtn = (props: {
   );
 };
 
-const PlainTextPreviewBtn = (props: {
-  rawText: string;
-  onClick: OnPlainTextPaste;
+const ElementsPreviewBtn = ({
+  elements,
+  label,
+  onClick,
+}: {
+  elements: readonly NonDeletedExcalidrawElement[];
+  label: string;
+  onClick: () => void;
 }) => {
   const previewRef = useRef<HTMLDivElement | null>(null);
   const { theme } = useUIAppState();
   const { renderEnvironment } = useApp();
 
   useLayoutEffect(() => {
-    if (!props.rawText) {
-      return;
-    }
-
-    const textElement = newTextElement({
-      text: props.rawText,
-      x: 0,
-      y: 0,
-    });
-
     const previewNode = previewRef.current!;
 
     (async () => {
       const svg = await exportScene({
         type: "svg",
         data: {
-          elements: [textElement],
+          elements,
           files: null,
         },
         config: {
@@ -165,21 +165,17 @@ const PlainTextPreviewBtn = (props: {
     return () => {
       previewNode.replaceChildren();
     };
-  }, [props.rawText, theme, renderEnvironment]);
+  }, [elements, theme, renderEnvironment]);
 
   return (
     <button
       type="button"
       className="ChartPreview"
-      aria-label={t("labels.chartType_plaintext")}
-      onClick={() => {
-        props.onClick(props.rawText);
-      }}
+      aria-label={label}
+      onClick={onClick}
     >
       <div className="ChartPreview__canvas" ref={previewRef} />
-      <div className="ChartPreview__label">
-        {t("labels.chartType_plaintext")}
-      </div>
+      <div className="ChartPreview__label">{label}</div>
     </button>
   );
 };
@@ -193,8 +189,24 @@ export const PasteChartDialog = ({
   rawText: string;
   onClose: () => void;
 }) => {
-  const { onInsertElements, focusContainer, renderEnvironment } = useApp();
+  const { onInsertElements, focusContainer, renderEnvironment, spreadsheet } =
+    useApp();
   const [colorSeed, setColorSeed] = useState(Math.random());
+
+  const createTextElements = React.useCallback(
+    () => [
+      newTextElement({ text: rawText.trim(), x: 0, y: 0, renderEnvironment }),
+    ],
+    [rawText, renderEnvironment],
+  );
+  // For the previews only, which are drawn anew for other elements. What's
+  // inserted is created once it's picked: the fonts to measure it by may not
+  // have been in yet when the dialog opened.
+  const textPreview = useMemo(createTextElements, [createTextElements]);
+  const table = useMemo(() => {
+    const rows = tryParseTable(rawText);
+    return rows && { rows, preview: spreadsheet.createTable(rows).elements };
+  }, [rawText, spreadsheet]);
 
   const handleReshuffleColors = React.useCallback(() => {
     setColorSeed(Math.random());
@@ -213,15 +225,16 @@ export const PasteChartDialog = ({
     focusContainer();
   };
 
-  const handlePlainTextClick = (rawText: string) => {
-    const textElement = newTextElement({
-      text: rawText,
-      x: 0,
-      y: 0,
-      renderEnvironment,
-    });
-    onInsertElements([textElement]);
+  const handlePlainTextClick = () => {
+    onInsertElements(createTextElements());
     trackEvent("paste", "chart", "plaintext");
+    onClose();
+    focusContainer();
+  };
+
+  const handleSpreadsheetClick = (rows: string[][]) => {
+    spreadsheet.insertTable(rows);
+    trackEvent("paste", "chart", "spreadsheet");
     onClose();
     focusContainer();
   };
@@ -270,9 +283,17 @@ export const PasteChartDialog = ({
             />
           );
         })}
+        {table && (
+          <ElementsPreviewBtn
+            elements={table.preview}
+            label={t("element.spreadsheet")}
+            onClick={() => handleSpreadsheetClick(table.rows)}
+          />
+        )}
         {rawText && (
-          <PlainTextPreviewBtn
-            rawText={rawText}
+          <ElementsPreviewBtn
+            elements={textPreview}
+            label={t("labels.chartType_plaintext")}
             onClick={handlePlainTextClick}
           />
         )}

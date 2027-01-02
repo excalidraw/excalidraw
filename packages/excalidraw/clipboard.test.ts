@@ -57,6 +57,41 @@ describe("parseClipboard()", () => {
     expect(clipboardData.elements).toEqual([rect]);
   });
 
+  it.each([
+    ["line breaks and spaces", "\n  ", "  \n"],
+    ["a byte order mark", "\uFEFF", ""],
+    ["non-breaking spaces", "\u00A0", "\u00A0"],
+  ])(
+    "should parse excalidraw JSON with %s around it",
+    async (_, start, end) => {
+      const rect = API.createElement({ type: "rectangle" });
+      const json = serializeAsClipboardJSON({ elements: [rect], files: null });
+      const clipboardData = await parseClipboard(
+        await parseDataTransferEvent(
+          createPasteEvent({
+            types: { "text/plain": `${start}${json}${end}` },
+          }),
+        ),
+      );
+      expect(clipboardData.elements).toEqual([rect]);
+    },
+  );
+
+  it("should trim text, but for the tabs of empty cells", async () => {
+    const parseText = async (text: string) =>
+      (
+        await parseClipboard(
+          await parseDataTransferEvent(
+            createPasteEvent({ types: { "text/plain": text } }),
+          ),
+        )
+      ).text;
+    expect(await parseText("\n  hello \n world \u00A0\n")).toBe(
+      "hello \n world",
+    );
+    expect(await parseText("\n\tQ1\nAda\t\r\n")).toBe("\tQ1\nAda\t");
+  });
+
   it("should parse valid excalidraw JSON if inside text/html", async () => {
     const rect = API.createElement({ type: "rectangle" });
 

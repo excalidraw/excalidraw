@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef } from "react";
+import { isReadonlyArray } from "@excalidraw/common";
+import { Fragment, useCallback, useEffect, useRef } from "react";
 
 import { useStableCallback } from "../hooks/useStableCallback";
 
@@ -8,6 +9,8 @@ import { IconButton } from "./IconButton";
 import "./Toast.scss";
 
 import type { CSSProperties, ReactNode } from "react";
+
+import type { ToastAction } from "../types";
 
 const DEFAULT_TOAST_TIMEOUT = 5000;
 
@@ -36,8 +39,8 @@ const ToastComponent = ({
   onClose: () => void;
   closable?: boolean;
   duration?: number;
-  /** a link-like button after the message; it closes the toast, too */
-  action?: { label: string; onClick: () => void };
+  /** link-like button(s) after the message; these close the toast, too */
+  action?: ToastAction | readonly ToastAction[];
   /**
    * What the toast is shown for (its host's toast object, say): shown for
    * something else, even if with the same message, it's given its full
@@ -71,6 +74,7 @@ const ToastComponent = ({
     ? () => clearTimeout(timerRef?.current)
     : undefined;
   const onMouseLeave = shouldAutoClose ? scheduleTimeout : undefined;
+  const actions = isReadonlyArray(action) ? action : action ? [action] : [];
   return (
     <div
       className="Toast"
@@ -81,21 +85,21 @@ const ToastComponent = ({
     >
       <div className="Toast__message">
         {message}
-        {action && (
-          <>
-            {" "}
+        {actions.map(({ label, onClick }, index) => (
+          <Fragment key={label}>
+            {index ? " · " : " "}
             <button
               type="button"
               className="Toast__action"
               onClick={() => {
                 onClose();
-                action.onClick();
+                onClick();
               }}
             >
-              {action.label}
+              {label}
             </button>
-          </>
-        )}
+          </Fragment>
+        ))}
       </div>
       {closable && (
         <IconButton

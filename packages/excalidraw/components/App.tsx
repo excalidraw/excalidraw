@@ -10934,7 +10934,7 @@ class App extends React.Component<AppProps, AppState> {
     imageFiles: File[],
     sceneX: number,
     sceneY: number,
-  ) => {
+  ): Promise<readonly ExcalidrawImageElement[]> => {
     const gridPadding = 50 / this.state.zoom.value;
     // Create, position, and insert placeholders
     const placeholders = positionElementsOnGrid(
@@ -10998,6 +10998,8 @@ class App extends React.Component<AppProps, AppState> {
       // actionFinalize after all state values have been updated
       this.actionManager.executeAction(actionFinalize);
     });
+
+    return positioned;
   };
 
   private handleAppOnDrop = async (event: React.DragEvent<HTMLDivElement>) => {
