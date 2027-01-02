@@ -68,7 +68,10 @@ const COMMON = {
    * Hello-world
    *       ↑ BREAK AFTER "-" → ["Hello-", "world"]
    */
-  WHITESPACE: /\s/u,
+  // Character class fragment for \s except non-breaking spaces (U+00A0,
+  // U+2007, U+202F) and the zero-width no-break space (U+FEFF).
+  WHITESPACE:
+    /\t-\r\u0020\u1680\u2000-\u2006\u2008-\u200a\u2028\u2029\u205f\u3000/u,
   HYPHEN: /-/u,
   /**
    * Generally do not break, unless closed symbol is followed by an opening symbol.
@@ -238,6 +241,8 @@ const Regex = {
   class: (...regexes: RegExp[]): RegExp =>
     Regex.build(`[${Regex.join(...regexes)}]`),
 };
+
+const breakableWhitespace = Regex.class(COMMON.WHITESPACE);
 
 /**
  * Human-readable lookahead and lookbehind utilities for defining line break
@@ -510,7 +515,7 @@ const wrapLine = (
     const tokenEnd = tokenStart + token.length;
     const testLine = currentLine + token;
 
-    const isWhitespace = /\s/.test(token);
+    const isWhitespace = breakableWhitespace.test(token);
 
     // cache single codepoint whitespace, CJK or emoji width calc. as kerning should not apply here
     let testLineWidth = isSingleCharacter(token)
@@ -616,7 +621,9 @@ const wrapWord = (
   satisfiesWordInvariant(word);
 
   const lines: WrappedTextLine[] = [];
-  const chars = Array.from(word);
+  // A phrase joined by a non-breaking space may now overflow as one word.
+  // Keep combining marks with the preceding character when splitting it.
+  const chars = word.match(/.\p{M}*/gu) ?? [];
 
   let currentLine = "";
   let currentLineStart = wordStart;
@@ -627,7 +634,10 @@ const wrapWord = (
   for (const char of chars) {
     const charStart = offset;
     const charEnd = charStart + char.length;
-    const _charWidth = charWidth.calculate(char, font, env);
+    // The width cache is keyed by the first character only.
+    const _charWidth = isSingleCharacter(char)
+      ? charWidth.calculate(char, font, env)
+      : getLineWidth(char, font, env);
     let testLineWidth = currentLineWidth + _charWidth;
 
     // the sum leaves out the kerning between the letters, so before the word
@@ -673,6 +683,15 @@ const wrapWord = (
   return lines;
 };
 
+// trimEnd() would also strip non-breaking spaces and shift caret offsets.
+const getTrimmedEnd = (line: string) => {
+  let end = line.length;
+  while (end > 0 && breakableWhitespace.test(line[end - 1])) {
+    end--;
+  }
+  return end;
+};
+
 /**
  * Trims trailing whitespace that is exceeding the `maxWidth`.
  *
@@ -697,10 +716,8 @@ const trimLine = (
     };
   }
 
-  // split off the trailing whitespace, keeping at least one character on the
-  // line (`trimEnd` strips the same characters as `\s`); deliberately not a
-  // regex such as `/^(.+?)(\s+)$/`, which is quadratic on long whitespace runs
-  const splitIndex = Math.max(1, line.trimEnd().length);
+  // Keep at least one character on the line.
+  const splitIndex = Math.max(1, getTrimmedEnd(line));
   let trimmedLine = line.slice(0, splitIndex);
   const whitespaces = line.slice(splitIndex);
 
@@ -735,7 +752,7 @@ const trimLineEndAtSoftBreak = (
   start: number,
   end: number,
 ): WrappedTextLine => {
-  const trimmedLine = line.trimEnd();
+  const trimmedLine = line.slice(0, getTrimmedEnd(line));
 
   return {
     text: trimmedLine,
@@ -761,8 +778,8 @@ const isSingleCharacter = (maybeSingleCharacter: string) => {
  */
 const satisfiesWordInvariant = (word: string) => {
   if (isTestEnv() || isDevEnv()) {
-    if (/\s/.test(word)) {
-      throw new Error("Word should not contain any whitespaces!");
+    if (breakableWhitespace.test(word)) {
+      throw new Error("Word should not contain breakable whitespace!");
     }
   }
 };

@@ -125,6 +125,42 @@ describe("Test wrapText", () => {
     ]);
   });
 
+  it.each(["\u00a0", "\u202f", "\u2007", "\ufeff"])(
+    "should keep the number and unit together across a non-breaking space %j",
+    (space) => {
+      const unit = `12${space}kg`;
+      expect(getWrappedTextLines(`Weight ${unit}`, font, 90)).toEqual([
+        { text: "Weight", start: 0, end: 6 },
+        { text: unit, start: 7, end: 12 },
+      ]);
+    },
+  );
+
+  it("should still wrap at an ordinary space between the number and unit", () => {
+    expect(wrapText("Weight 12 kg", font, 90)).toBe("Weight 12\nkg");
+  });
+
+  it("should trim only the ordinary space at a soft break", () => {
+    expect(getWrappedTextLines("fig.\u00a0 text", font, 50)).toEqual([
+      { text: "fig.\u00a0", start: 0, end: 5 },
+      { text: "text", start: 6, end: 10 },
+    ]);
+  });
+
+  it("should wrap an oversized token without dropping its non-breaking space", () => {
+    expect(getWrappedTextLines("123\u00a0kg", font, 40)).toEqual([
+      { text: "123\u00a0", start: 0, end: 4 },
+      { text: "kg", start: 4, end: 6 },
+    ]);
+  });
+
+  it("should keep a vowel sign with its letter when a non-breaking phrase overflows", () => {
+    expect(getWrappedTextLines("12\u00a0का", font, 40)).toEqual([
+      { text: "12\u00a0", start: 0, end: 3 },
+      { text: "का", start: 3, end: 5 },
+    ]);
+  });
+
   it("should exclude whitespace trimmed away at soft-wrap boundaries from line offsets", () => {
     expect(getWrappedTextLines("  Hello  World", font, 90)).toEqual([
       {
