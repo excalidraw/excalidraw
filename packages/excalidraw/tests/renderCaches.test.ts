@@ -20,7 +20,7 @@ import { vi } from "vitest";
 
 import type { RenderEnvironment } from "@excalidraw/element/renderEnvironment";
 
-import type { LocalPoint } from "@excalidraw/math";
+import type { LocalPoint, Radians } from "@excalidraw/math";
 
 import type {
   ElementsMap,
@@ -253,13 +253,14 @@ describe("element canvas cache", () => {
 });
 
 describe("link icon cache", () => {
-  const linkedRect = () =>
+  const linkedRect = (angle = 0) =>
     newElement({
       type: "rectangle",
       x: 0,
       y: 0,
       width: 100,
       height: 50,
+      angle: angle as Radians,
       link: "https://excalidraw.com",
     }) as NonDeletedExcalidrawElement;
 
@@ -356,6 +357,20 @@ describe("link icon cache", () => {
     // decode state is per environment: B still bakes nothing
     renderStaticScene(configB);
     expect(iconBlits(sceneB, b.canvases)).toHaveLength(0);
+  });
+
+  it("draws the icon upright on a rotated element", () => {
+    const { env, canvases } = makeEnv();
+    const config = makeConfig([linkedRect(0.5)], {
+      scale: 1,
+      renderEnvironment: env,
+    });
+    renderStaticScene(config);
+    const [icon] = iconBlits(config.canvas, canvases);
+    const { transform } = (config.canvas.getContext("2d") as any)
+      .__getDrawCalls()
+      .find((call: any) => call.props.img === icon);
+    expect(transform.slice(0, 4)).toEqual([1, 0, 0, 1]);
   });
 });
 
