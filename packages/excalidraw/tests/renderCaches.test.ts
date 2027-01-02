@@ -12,10 +12,12 @@ import {
   Scene,
   ShapeCache,
   elementWithCanvasCache,
+  getElementAbsoluteCoords,
   newArrowElement,
   newElement,
   newFreeDrawElement,
   newImageElement,
+  newLinearElement,
   newTextElement,
 } from "@excalidraw/element";
 import { pointFrom } from "@excalidraw/math";
@@ -254,6 +256,31 @@ describe("element canvas cache", () => {
     expect(a.canvases).toHaveLength(2);
     expect(b.canvases).toHaveLength(1);
   });
+});
+
+it("draws a sketchy line at its points when its stroke starts right of and below the first one", () => {
+  const line = newLinearElement({
+    type: "line",
+    x: 100,
+    y: 100,
+    points: [pointFrom<LocalPoint>(0, 0), pointFrom<LocalPoint>(80, 50)],
+    strokeStyle: "dashed",
+    roughness: 2,
+    seed: 1,
+  }) as NonDeletedExcalidrawElement;
+  const config = makeConfig([line], {
+    scale: 2,
+    renderEnvironment: makeEnv().env,
+  });
+  renderStaticScene(config);
+
+  const [x1, y1] = getElementAbsoluteCoords(line, config.allElementsMap);
+  expect(x1).toBeGreaterThan(line.x);
+  expect(y1).toBeGreaterThan(line.y);
+  // the bitmap starts at the corner of the stroke's bounds
+  const { canvasOffsetX, canvasOffsetY } = elementWithCanvasCache.get(line)!;
+  expect(canvasOffsetX).toBeCloseTo((line.x - x1) * 2);
+  expect(canvasOffsetY).toBeCloseTo((line.y - y1) * 2);
 });
 
 describe("link icon cache", () => {
