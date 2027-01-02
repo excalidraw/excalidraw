@@ -356,16 +356,7 @@ pub fn Editor.canvas_corner(d: Editor, i: u64) -> (f64, f64) {
     let pad = padding(e) / d.dpr
     if e.kind is .Line | .Arrow | .Freedraw {
         let c = d.shapes.refs[i].coords
-        return (std.f64.min(c.x0 - e.x, 0.0) - pad, std.f64.min(c.y0 - e.y, 0.0) - pad)
+        return (c.x0 - e.x - pad, c.y0 - e.y - pad)
     }
     (0.0 - pad, 0.0 - pad)
-}
-
-/// How far from its place today's editor draws an element: when a line's curve starts inside of the element's corner, that
-/// canvas starts there too, but the line is drawn as if it did not.
-pub fn Editor.nudge(d: Editor, i: u64) -> (f64, f64) {
-    let e = d.scene.elements.get_view(i) ?? { return (0.0, 0.0) }
-    if e.angle != 0.0 || !(e.kind is .Line | .Arrow | .Freedraw) { return (0.0, 0.0) }
-    let c = d.shapes.refs[i].coords
-    (std.f64.max(c.x0 - e.x, 0.0), std.f64.max(c.y0 - e.y, 0.0))
 }

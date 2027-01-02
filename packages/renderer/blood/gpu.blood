@@ -1021,9 +1021,8 @@ priv fn Gpu.write_row(mut g: Gpu, d: Editor, i: u64, owner: u64) {
     let e = d.scene.elements.get_view(i) ?? { return }
     let at = i * ROW
     let flags: f32 = 0.0
-    let (nx, ny) = d.nudge(i)
-    g.rows[at] = (e.x + nx).to_f32()
-    g.rows[at + 1] = (e.y + ny).to_f32()
+    g.rows[at] = e.x.to_f32()
+    g.rows[at + 1] = e.y.to_f32()
     let turn = e.angle - (if i < g.slots.len() { g.slots[i].angle } else { 0.0 })
     g.rows[at + 2] = turn.cos().to_f32()
     g.rows[at + 3] = turn.sin().to_f32()

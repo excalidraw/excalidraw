@@ -339,6 +339,12 @@ export const SHEETS: Record<string, Sheet> = {
         name: `${strokeStyle} line`,
         make: path("line", [[0, 0], [30, 60], [100, 0]], { strokeStyle, ...CURVED }), // prettier-ignore
       })),
+      // with this seed, its stroke starts right of its first point
+      ...turned(
+        "sketchy line",
+        (o) =>
+        path("line", [[0, 0], [30, 60], [100, 0]], { strokeStyle: "dashed", roughness: 2, seed: 8, ...CURVED, ...o }), // prettier-ignore
+      ),
       {
         name: "thin line",
         make: path(
