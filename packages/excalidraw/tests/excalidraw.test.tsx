@@ -8,8 +8,11 @@ import { Excalidraw, Footer, MainMenu } from "../index";
 import { actionExportWithDarkMode } from "../actions/actionExport";
 
 import { API } from "./helpers/api";
+import { UI } from "./helpers/ui";
 import { act, fireEvent, toggleMenu, render, waitFor } from "./test-utils";
 import { GlobalTestState } from "./test-utils";
+
+import type { ExcalidrawImperativeAPI } from "../types";
 
 const { h } = window;
 
@@ -455,4 +458,47 @@ describe("<Excalidraw/>", () => {
       "custom-excalidraw",
     );
   });
+
+  it.each(["undo", "redo"] as const)(
+    "disables %s after clearing history through the imperative API",
+    async (direction) => {
+      const apiRef: { current?: ExcalidrawImperativeAPI | null } = {};
+      const { container } = await render(
+        <Excalidraw
+          onExcalidrawAPI={(api) => {
+            apiRef.current = api;
+          }}
+        />,
+      );
+
+      expect(apiRef.current).toBeDefined();
+      expect(apiRef.current).not.toBeNull();
+      const undoButton = queryByTestId(container, "button-undo");
+      const redoButton = queryByTestId(container, "button-redo");
+      expect(undoButton).toBeDisabled();
+      expect(redoButton).toBeDisabled();
+
+      UI.createElement("rectangle");
+      expect(h.history.isUndoStackEmpty).toBe(false);
+      expect(undoButton).not.toBeDisabled();
+      expect(redoButton).toBeDisabled();
+
+      if (direction === "redo") {
+        fireEvent.click(undoButton!);
+        expect(h.history.isUndoStackEmpty).toBe(true);
+        expect(h.history.isRedoStackEmpty).toBe(false);
+        expect(undoButton).toBeDisabled();
+        expect(redoButton).not.toBeDisabled();
+      }
+
+      act(() => {
+        apiRef.current!.history.clear();
+      });
+
+      expect(h.history.isUndoStackEmpty).toBe(true);
+      expect(h.history.isRedoStackEmpty).toBe(true);
+      expect(undoButton).toBeDisabled();
+      expect(redoButton).toBeDisabled();
+    },
+  );
 });
