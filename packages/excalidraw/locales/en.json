@@ -128,6 +128,7 @@
     "loadScene": "Load scene from file",
     "arrange": "Arrange",
     "align": "Align",
+    "autoLayout": "Auto layout",
     "alignTop": "Align top",
     "alignBottom": "Align bottom",
     "alignLeft": "Align left",
@@ -238,6 +239,21 @@
     "placeholder": "Find text on canvas...",
     "frames": "Frames",
     "texts": "Texts"
+  },
+  "autoLayoutDialog": {
+    "direction": "Direction",
+    "horizontal": "Left to right",
+    "vertical": "Top to bottom",
+    "spacing": "Spacing",
+    "compact": "Compact",
+    "normal": "Normal",
+    "airy": "Airy",
+    "calculating": "Calculating layout…",
+    "preview": "Layout preview",
+    "apply": "Apply layout",
+    "invalidSelection": "Select a connected, editable diagram.",
+    "failed": "Could not prepare the layout.",
+    "stale": "The selection or canvas changed. Close and open Auto layout again to use the latest diagram."
   },
   "buttons": {
     "clearReset": "Reset the canvas",

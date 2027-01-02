@@ -1,0 +1,80 @@
+.excalidraw {
+  .AutoLayoutDialog {
+    &__options {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1rem;
+
+      label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.875rem;
+      }
+
+      select {
+        padding: 0.5rem;
+        border: 1px solid var(--default-border-color);
+        border-radius: 0.5rem;
+        background-color: var(--island-bg-color);
+        color: var(--text-primary-color);
+        font: inherit;
+      }
+    }
+
+    &__preview {
+      position: relative;
+      display: grid;
+      place-items: center;
+      height: clamp(240px, 45vh, 440px);
+      box-sizing: border-box;
+      border: 1px solid var(--default-border-color);
+      border-radius: 0.75rem;
+      padding: 1rem;
+      overflow: hidden;
+    }
+
+    &__image {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+
+      svg {
+        max-width: 100%;
+        max-height: 100%;
+        width: auto;
+        height: auto;
+      }
+    }
+
+    &__preview > p {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    &__footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    &__footer .Dialog__action-button {
+      white-space: nowrap;
+      cursor: pointer;
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+    }
+  }
+}

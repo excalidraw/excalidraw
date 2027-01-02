@@ -6,6 +6,7 @@ import {
 
 import {
   actionAddToLibrary,
+  actionAutoLayout,
   actionAlignBottom,
   actionAlignHorizontallyCentered,
   actionAlignLeft,
@@ -319,6 +320,7 @@ export class AppContextMenu {
           CONTEXT_MENU_SEPARATOR,
           distributeHorizontally,
           distributeVertically,
+          actionAutoLayout,
           CONTEXT_MENU_SEPARATOR,
           actionFlipHorizontal,
           actionFlipVertical,

@@ -109,6 +109,7 @@ export type ActionName =
   | "goToCollaborator"
   | "addToLibrary"
   | "changeRoundness"
+  | "autoLayout"
   | "alignTop"
   | "alignBottom"
   | "alignLeft"

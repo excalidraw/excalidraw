@@ -409,6 +409,9 @@ importers:
       cross-env:
         specifier: 7.0.3
         version: 7.0.3
+      elkjs:
+        specifier: 0.12.1
+        version: 0.12.1
       es6-promise-pool:
         specifier: 2.5.0
         version: 2.5.0
@@ -4056,6 +4059,9 @@ packages:
 
   electron-to-chromium@1.5.109:
     resolution: {integrity: sha512-AidaH9JETVRr9DIPGfp1kAarm/W6hRJTPuCnkF+2MqhF4KaAgRIcBc8nvjk+YMXZhwfISof/7WG29eS4iGxQLQ==}
+
+  elkjs@0.12.1:
+    resolution: {integrity: sha512-IhMYKHE4S2vtx0QrhBP3lYOIKDeIiJXBrdq9MGYkuB8ZHqhrBnHNfSUndjXFewrX1CPK8chwq+2NA0K0hliYuw==}
 
   emoji-regex@8.0.0:
     resolution: {integrity: sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==}
@@ -10482,6 +10488,8 @@ snapshots:
       jake: 10.9.2
 
   electron-to-chromium@1.5.109: {}
+
+  elkjs@0.12.1: {}
 
   emoji-regex@8.0.0: {}
 

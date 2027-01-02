@@ -47,6 +47,8 @@ export {
 export { actionCopyStyles, actionPasteStyles } from "./actionStyles";
 export { actionShortcuts } from "./actionMenu";
 
+export { actionAutoLayout } from "./actionAutoLayout";
+
 export { actionGroup, actionUngroup } from "./actionGroup";
 
 export { actionGoToCollaborator } from "./actionNavigate";
