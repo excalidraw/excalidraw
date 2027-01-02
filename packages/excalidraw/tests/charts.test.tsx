@@ -11,6 +11,43 @@ Week 3${"\t"}4,264`,
     expect(result).toMatchSnapshot();
   });
 
+  it("keeps a first row in scientific notation instead of treating it as a header", () => {
+    const result = tryParseSpreadsheet(`A\t1.2E+03
+B\t950
+C\t720`);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: null,
+        labels: ["A", "B", "C"],
+        series: [{ title: null, values: [1200, 950, 720] }],
+      },
+    });
+  });
+
+  it("parses negative exponents in chart values", () => {
+    const result = tryParseSpreadsheet(`Label,Value
+A,5e-2
+B,0.1`);
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        title: "Value",
+        labels: ["A", "B"],
+        series: [{ title: "Value", values: [0.05, 0.1] }],
+      },
+    });
+  });
+
+  it("rejects values whose exponent overflows", () => {
+    expect(tryParseSpreadsheet("Label,Value\nA,1e999\nB,2")).toEqual({
+      ok: false,
+      reason: "Value is not numeric",
+    });
+  });
+
   it("parses multi-series CSV for radar charts", () => {
     const result = tryParseSpreadsheet(
       `Metric,Player A,Player B,Player C
