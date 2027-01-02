@@ -24,6 +24,22 @@ export const updateBrowserStateVersion = (type: BrowserStateTypes) => {
   }
 };
 
+export const syncLocalStateVersions = () => {
+  for (const key of Object.keys(LOCAL_STATE_VERSIONS) as BrowserStateTypes[]) {
+    try {
+      const storageTimestamp = JSON.parse(localStorage.getItem(key) || "-1");
+      if (typeof storageTimestamp === "number") {
+        LOCAL_STATE_VERSIONS[key] = Math.max(
+          LOCAL_STATE_VERSIONS[key],
+          storageTimestamp,
+        );
+      }
+    } catch (error) {
+      console.error("error while syncing local state versions", error);
+    }
+  }
+};
+
 export const resetBrowserStateVersions = () => {
   try {
     for (const key of Object.keys(
